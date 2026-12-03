@@ -5,6 +5,7 @@ import { addStaffMember, enterAsOwner, saveOwnerPin, staffPickerGoBack, submitSt
 import { saveFiscalSettings, toggleFiscalEnabled } from './04-fiscal.js';
 import { openModal, adjustCases, addCaseBarcodeEntry, addExtraBarcode, addPendingCaseBarcode, addPendingExtraBarcode, addProduct, addWarehouseStock, adjustQty, applyPhysicalCount, closeModal, closePhysicalCountModal, deleteProduct, handleCsvImportFile, handleEditProductPhotoUpload, handleNewProductPhotoUpload, openPhysicalCountModal, printAllQrCodes, printQr, printSelfSourceList, renderPhysicalCountList, resetAll, saveEdit, setQtyManually, transferToShelf, translateMissingProductNames } from './05-products.js';
 import { initAssistant } from './41-smart-assistant.js';
+import { initTransfer } from './44-branch-transfer.js';
 import { initOwnerConsole } from './40-owner-console.js';
 import { renderStockCompare, toggleChainFinance } from './39-chain-dashboard.js';
 import { connectPrinterClick, printTestReceipt, renderReceiptSettings, saveReceiptSettings, toggleReceipt } from './38-receipt.js';
@@ -339,6 +340,7 @@ document.getElementById("onboardingSkipBtn").addEventListener("click", finishOnb
 document.getElementById("downloadBackupBtn").addEventListener("click", downloadBackup);
 initOwnerConsole();
 initAssistant();
+initTransfer();
 document.getElementById("chainFinanceCheck").addEventListener("change", toggleChainFinance);
 document.getElementById("chainCompareSearch").addEventListener("input", () => renderStockCompare());
 document.getElementById("chainCompareFilter").addEventListener("change", () => renderStockCompare());

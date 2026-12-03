@@ -1588,6 +1588,30 @@
       </div>
     </section>
 
+    <section id="tab-owner-transfer" class="tab-panel">
+      <div class="card">
+        <p class="card-title" data-i18n="transferTitle">🔁 Şubeler Arası Transfer</p>
+        <p class="card-subtitle" data-i18n="transferNote">Bir şubenin stoğunu başka şubeye gönderir. İki şubenin stoğu aynı anda güncellenir. Yalnız aynı para birimindeki şubeler arasında.</p>
+        <p id="transferNeedTwo" class="empty-state" style="display:none;" data-i18n="transferNeedTwo">Transfer için en az 2 şube gerekir.</p>
+        <div class="form-row two-col">
+          <select id="transferFrom"></select>
+          <select id="transferTo"></select>
+        </div>
+        <div class="form-row"><input id="transferSearch" type="text" data-i18n-placeholder="transferSearchPh" placeholder="Ürün ara..." /></div>
+        <div class="form-row"><select id="transferProduct"></select></div>
+        <p id="transferAvail" class="card-subtitle"></p>
+        <div class="form-row two-col">
+          <input id="transferQty" type="number" min="0" step="any" inputmode="decimal" data-i18n-placeholder="transferQtyPh" placeholder="Miktar" />
+          <input id="transferNote" type="text" data-i18n-placeholder="transferNotePh" placeholder="Not (isteğe bağlı)" />
+        </div>
+        <button id="transferBtn" type="button" class="btn btn-primary btn-block"><i class="fa-solid fa-right-left" aria-hidden="true"></i> <span data-i18n="transferBtn">Transfer et</span></button>
+      </div>
+      <div class="card">
+        <p class="card-title" data-i18n="transferHistoryTitle">Transfer geçmişi</p>
+        <div id="transferHistory"></div>
+      </div>
+    </section>
+
     <section id="tab-owner-stock" class="tab-panel">
       <div class="card" id="chainDashCard">
         <p class="card-title" data-i18n="chainDashTitle">🏢 Merkez Genel Durum</p>

@@ -24,6 +24,7 @@ export const OWNER_NAV = [
   { tab: "tab-branches", icon: "fa-code-branch", key: "ownerNavBranches" },
   { tab: "tab-owner-products", icon: "fa-box-open", key: "ownerNavProducts" },
   { tab: "tab-owner-stock", icon: "fa-warehouse", key: "ownerNavStock" },
+  { tab: "tab-owner-transfer", icon: "fa-right-left", key: "ownerNavTransfer" },
   { tab: "tab-owner-assistant", icon: "fa-lightbulb", key: "ownerNavAssistant" },
   { tab: "tab-settings", icon: "fa-gear", key: "ownerNavSettings" }
 ];

@@ -328,7 +328,13 @@ export function renderAssistant(allBranches) {
   el("assistantTransfers").innerHTML = transfers.length
     ? transfers
         .slice(0, 12)
-        .map((x) => line(escapeHtml(x.name), fmtQty(x.to, x.qty), `${escapeHtml(x.from.branchName)} → ${escapeHtml(x.to.branchName)} · ${t("asstLeftDays").replace("{d}", Math.ceil(x.to.daysLeft))}`))
+        .map((x) =>
+          line(
+            escapeHtml(x.name),
+            `${fmtQty(x.to, x.qty)} <button type="button" class="asst-transfer-btn" data-from="${escapeHtml(x.from.branchUid)}" data-to="${escapeHtml(x.to.branchUid)}" data-key="${escapeHtml(x.key)}" data-qty="${escapeHtml(String(x.qty))}">${escapeHtml(t("asstTransferBtn"))}</button>`,
+            `${escapeHtml(x.from.branchName)} → ${escapeHtml(x.to.branchName)} · ${t("asstLeftDays").replace("{d}", Math.ceil(x.to.daysLeft))}`
+          )
+        )
         .join("")
     : empty("asstNoneTransfer");
 

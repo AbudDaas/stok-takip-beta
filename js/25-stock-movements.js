@@ -37,6 +37,8 @@ export const STOCK_MOVEMENT_TYPES = [
   "count", // fiziksel sayım düzeltmesi
   "warehouse_in", // depoya ekleme
   "transfer_to_shelf", // depodan rafa aktarma
+  "transfer_out", // şubeler arası transfer: çıkış
+  "transfer_in", // şubeler arası transfer: giriş
   "reset" // toplu sıfırlama
 ];
 
