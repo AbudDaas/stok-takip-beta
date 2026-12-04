@@ -16,6 +16,9 @@ import { escapeHtml, formatMoney, showPrompt, showToast } from './02-utils.js';
 import { viewBranch } from './13-branches-chain.js';
 import { switchTab } from './20-navigation.js';
 import { renderAssistant } from './41-smart-assistant.js';
+import { renderCombinedOrders } from './45-combined-orders.js';
+import { renderChainReports } from './46-chain-reports.js';
+import { renderOwnerStaff } from './48-owner-staff.js';
 import { chainTotals, criticalAlerts, moneyTotals, summarizeBranch } from './39-chain-dashboard.js';
 import { formatCashTotals } from './29-mixed-payment.js';
 
@@ -25,6 +28,9 @@ export const OWNER_NAV = [
   { tab: "tab-owner-products", icon: "fa-box-open", key: "ownerNavProducts" },
   { tab: "tab-owner-stock", icon: "fa-warehouse", key: "ownerNavStock" },
   { tab: "tab-owner-transfer", icon: "fa-right-left", key: "ownerNavTransfer" },
+  { tab: "tab-owner-orders", icon: "fa-cart-flatbed", key: "ownerNavOrders" },
+  { tab: "tab-owner-staff", icon: "fa-users", key: "ownerNavStaff" },
+  { tab: "tab-owner-reports", icon: "fa-chart-line", key: "ownerNavReports" },
   { tab: "tab-owner-assistant", icon: "fa-lightbulb", key: "ownerNavAssistant" },
   { tab: "tab-settings", icon: "fa-gear", key: "ownerNavSettings" }
 ];
@@ -179,6 +185,9 @@ export function initOwnerConsole() {
     state.ownerBranchFilter = el("ownerBranchFilter").value;
     renderOwnerOverview(state.loadedBranches || []);
     renderAssistant(state.loadedBranches || []);
+    renderCombinedOrders(state.loadedBranches || []);
+    renderChainReports(state.loadedBranches || []);
+    renderOwnerStaff(state.loadedBranches || []);
   });
   document.addEventListener("click", (e) => {
     const go = e.target.closest("[data-goto]");

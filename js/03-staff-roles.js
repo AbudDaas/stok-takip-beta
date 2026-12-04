@@ -4,6 +4,7 @@ import { escapeHtml, genId, showToast } from './02-utils.js';
 import { reapplySimpleModeIfSet } from './18-settings-backup.js';
 import { switchTab } from './20-navigation.js';
 import { enterOwnerMode, leaveOwnerMode, OWNER_TABS } from './40-owner-console.js';
+import { blockedFor } from './47-staff-permissions.js';
 import { clearPinFailures, hashPin, isHashedPin, lockRemainingMs, registerPinFailure, verifyPin } from './42-pin-security.js';
 
 export function applyAccountTypeUI() {
@@ -393,44 +394,31 @@ export function grantOwnerAccess() {
 export function applyRoleRestrictionsUI() {
     document.getElementById("staffPickerScreen").style.display = "none";
 
-    if (!state.currentStaff || state.currentStaff.role === "manager") {
-      // Sahip ya da müdür: önceki kasiyer kısıtlamasından kalmış olabilecek
-      // gizli sekmeleri, hesap türü/basit mod kurallarına göre doğru şekilde geri getir.
-      applyAccountTypeUI();
-      reapplySimpleModeIfSet();
-      updateSwitchUserButtonVisibility();
-      const totalCard = document.getElementById("statPeriodTotalCard");
-      const profitCard = document.getElementById("netProfitCard");
-      const breakdownCard = document.getElementById("paymentBreakdownCard");
-      if (totalCard) totalCard.style.display = "";
-      if (profitCard) profitCard.style.display = "";
-      if (breakdownCard) breakdownCard.style.display = "";
-      const staffReportCard = document.getElementById("staffReportCard");
-      if (staffReportCard) staffReportCard.style.display = "";
-      return;
-    }
+    const blocked = blockedFor(state.currentStaff);
+    const totalCard = document.getElementById("statPeriodTotalCard");
+    const profitCard = document.getElementById("netProfitCard");
+    const breakdownCard = document.getElementById("paymentBreakdownCard");
+    const staffReportCard = document.getElementById("staffReportCard");
 
-    // Kasiyer: sadece Kasa, Satışlar, Veresiye görünür.
-    const cashierBlockedTabs = ["tab-products", "tab-scan", "tab-orders", "tab-pricechanges", "tab-settings", "tab-branches", "tab-suppliers", "tab-expenses", "tab-incoming-orders"];
-    cashierBlockedTabs.forEach((tabId) => {
+    // Önceki çalışandan kalmış gizlemeleri sıfırla: sekmeleri hesap türü/basit mod kurallarına göre geri getir.
+    applyAccountTypeUI();
+    reapplySimpleModeIfSet();
+    updateSwitchUserButtonVisibility();
+    if (totalCard) totalCard.style.display = blocked.hideTotals ? "none" : "";
+    if (profitCard) profitCard.style.display = blocked.hideTotals ? "none" : "";
+    if (breakdownCard) breakdownCard.style.display = blocked.hideTotals ? "none" : "";
+    if (staffReportCard) staffReportCard.style.display = blocked.hideStaffReport ? "none" : "";
+
+    if (!blocked.restricted) return; // sahip ya da kısıtsız müdür
+
+    blocked.tabs.forEach((tabId) => {
       const btn = document.querySelector(`.nav-btn[data-tab="${tabId}"]`);
       if (btn) btn.style.display = "none";
     });
     const adminBtn = document.getElementById("adminNavBtn");
-    if (adminBtn) adminBtn.style.display = "none";
+    if (adminBtn && state.currentStaff && state.currentStaff.role !== "manager") adminBtn.style.display = "none";
 
-    // Satışlar sekmesine girebilsin ama ciro/net kâr rakamlarını görmesin —
-    // satış geçmişi, işlem sayısı gibi diğer bilgiler görünmeye devam eder.
-    const totalCard = document.getElementById("statPeriodTotalCard");
-    const profitCard = document.getElementById("netProfitCard");
-    const breakdownCard = document.getElementById("paymentBreakdownCard");
-    if (totalCard) totalCard.style.display = "none";
-    if (profitCard) profitCard.style.display = "none";
-    if (breakdownCard) breakdownCard.style.display = "none";
-    const staffReportCardHidden = document.getElementById("staffReportCard");
-    if (staffReportCardHidden) staffReportCardHidden.style.display = "none";
-
-    updateSwitchUserButtonVisibility();
+    // Kısıtlı çalışan her zaman Kasa'dan başlar.
     switchTab("tab-kasa");
   }
 

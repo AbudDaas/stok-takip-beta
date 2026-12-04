@@ -1867,6 +1867,10 @@ html[dir="rtl"] .owner-dropdown{right:auto;left:0;}
 .owner-line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;}
 .owner-line:last-child{border-bottom:none;}
 .owner-line small{color:var(--text-muted);}
+.owner-staff-row{border-bottom:1px solid var(--border);padding:4px 0;}
+.owner-staff-row:last-child{border-bottom:none;}
+.owner-staff-row summary{cursor:pointer;font-size:12px;color:var(--text-muted);padding:2px 0;}
+.orders-view-btn.active{background:var(--navy);color:#fff;}
 .asst-transfer-btn{margin-left:8px;padding:3px 10px;border-radius:8px;border:1px solid var(--border);background:var(--navy);color:#fff;font-size:12px;cursor:pointer;}
 .owner-bar-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;}
 .owner-bar-label{width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

@@ -1,5 +1,5 @@
 // Sürüm: çekirdek dosyalar değiştiğinde bu numarayı artır (eski önbellek otomatik silinir).
-const VERSION = "v26";
+const VERSION = "v29";
 const CACHE_NAME = "bakkal-stok-" + VERSION;
 const SHARED_PHOTO_CACHE = "shared-photo-cache";
 
@@ -63,6 +63,10 @@ const CORE_ASSETS = [
   "./js/42-pin-security.js",
   "./js/43-data-guard.js",
   "./js/44-branch-transfer.js",
+  "./js/45-combined-orders.js",
+  "./js/46-chain-reports.js",
+  "./js/47-staff-permissions.js",
+  "./js/48-owner-staff.js",
   "./js/i18n.js",
   "./js/firebase-config.js",
   "./js/bulk-scan-config.js",

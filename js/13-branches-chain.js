@@ -7,6 +7,9 @@ import { renderAssistant } from './41-smart-assistant.js';
 import { renderOwnerOverview } from './40-owner-console.js';
 import { renderChainDashboard } from './39-chain-dashboard.js';
 import { renderTransferPanel } from './44-branch-transfer.js';
+import { renderCombinedOrders } from './45-combined-orders.js';
+import { renderChainReports } from './46-chain-reports.js';
+import { renderOwnerStaff } from './48-owner-staff.js';
 
 export function calcTodaySalesTotal(salesArr) {
     const today = new Date();
@@ -44,6 +47,9 @@ export function loadBranches() {
         renderOwnerOverview(branches);
         renderAssistant(branches);
         renderTransferPanel(branches);
+        renderCombinedOrders(branches);
+        renderChainReports(branches);
+        renderOwnerStaff(branches);
       })
       .catch((e) => {
         console.error("Şube listesi okunamadı", e);

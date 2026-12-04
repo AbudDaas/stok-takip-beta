@@ -1588,6 +1588,80 @@
       </div>
     </section>
 
+    <section id="tab-owner-staff" class="tab-panel">
+      <div class="card">
+        <p class="card-title" data-i18n="ownerStaffTitle">👥 Çalışanlar ve Yetkiler</p>
+        <p class="card-subtitle" data-i18n="ownerStaffNote">Şubelere müdür veya kasiyer ata, yetkilerini belirle. Üstteki şube filtresi geçerlidir. Yetki kısıtları arayüzdedir: aynı hesapla girildiği için teknik bilgisi olan biri aşabilir.</p>
+        <div class="form-row two-col">
+          <select id="ownerStaffBranch"></select>
+          <select id="ownerStaffRole"><option value="cashier" data-i18n="staffRoleCashier">Kasiyer</option><option value="manager" data-i18n="staffRoleManager">Müdür</option></select>
+        </div>
+        <div class="form-row two-col">
+          <input id="ownerStaffName" type="text" data-i18n-placeholder="staffNamePh" placeholder="Ad" />
+          <input id="ownerStaffPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-i18n-placeholder="staffPinPh" placeholder="4 haneli PIN" />
+        </div>
+        <button id="ownerStaffAddBtn" type="button" class="btn btn-primary btn-block"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> <span data-i18n="ownerStaffAddBtn">Çalışan ekle</span></button>
+      </div>
+      <div id="ownerStaffList"></div>
+    </section>
+
+    <section id="tab-owner-reports" class="tab-panel">
+      <div class="card">
+        <p class="card-title" data-i18n="reportsTitle">📈 Merkez Raporları</p>
+        <p class="card-subtitle" data-i18n="reportsNote">Şubelerin satış, stok ve personel raporları ile işlem geçmişi. Üstteki şube filtresi geçerlidir.</p>
+        <div class="form-row">
+          <select id="reportsPeriod">
+            <option value="today" data-i18n="reportsPeriodToday">Bugün</option>
+            <option value="7d" data-i18n="reportsPeriod7" selected>Son 7 gün</option>
+            <option value="30d" data-i18n="reportsPeriod30">Son 30 gün</option>
+            <option value="month" data-i18n="reportsPeriodMonth">Bu ay</option>
+          </select>
+        </div>
+        <p id="reportsFinanceHint" class="card-subtitle" data-i18n="reportsFinanceHint">Kâr, gider ve stok değeri için Stok Yönetimi'nde "Finansal verileri göster"i aç.</p>
+      </div>
+      <div class="card owner-card">
+        <div class="owner-section-head"><p class="owner-section-title" data-i18n="reportsSalesTitle">Satış raporu</p><button id="reportsCsvSales" type="button" class="owner-link" data-i18n="reportsCsvBtn">CSV indir</button></div>
+        <p id="reportsSalesTotal" class="card-subtitle"></p>
+        <div id="reportsSales"></div>
+      </div>
+      <div class="owner-two-col">
+        <div class="card owner-card"><p class="owner-section-title" data-i18n="reportsStockTitle">Stok raporu</p><div id="reportsStock"></div></div>
+        <div class="card owner-card"><p class="owner-section-title" data-i18n="reportsStaffTitle">Personel etkinliği</p><div id="reportsStaff"></div></div>
+      </div>
+      <div class="card owner-card">
+        <div class="owner-section-head"><p class="owner-section-title" data-i18n="reportsFeedTitle">İşlem geçmişi akışı</p><button id="reportsCsvFeed" type="button" class="owner-link" data-i18n="reportsCsvBtn">CSV indir</button></div>
+        <p class="card-subtitle" data-i18n="reportsFeedNote">Her şube son 300 işlemi tutar; daha eskisi görünmez. Şubeler arası transferler de burada görünür.</p>
+        <div class="form-row two-col">
+          <input id="reportsActor" type="text" data-i18n-placeholder="reportsActorPh" placeholder="Kişi ara..." />
+          <input id="reportsText" type="text" data-i18n-placeholder="reportsTextPh" placeholder="İşlem / ayrıntı ara..." />
+        </div>
+        <div id="reportsFeed"></div>
+      </div>
+    </section>
+
+    <section id="tab-owner-orders" class="tab-panel">
+      <div class="card">
+        <p class="card-title" data-i18n="ordersTitle">🛒 Birleşik Sipariş Listesi</p>
+        <p class="card-subtitle" data-i18n="ordersNote">Tüm şubelerin eksik ürünlerini tek listede toplar. Miktarlar satış hızına göre önerilir. Üstteki şube filtresi geçerlidir.</p>
+        <div class="form-row two-col">
+          <label class="field-label" for="ordersLead"><span data-i18n="ordersLeadLabel">Teslimat süresi (gün)</span>
+            <select id="ordersLead"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option></select></label>
+          <label class="field-label" for="ordersCover"><span data-i18n="ordersCoverLabel">Kaç günlük stok (gün)</span>
+            <select id="ordersCover"><option value="3">3</option><option value="7" selected>7</option><option value="14">14</option><option value="21">21</option></select></label>
+        </div>
+        <div class="form-row two-col">
+          <button type="button" class="btn orders-view-btn active" data-view="combined" data-i18n="ordersViewCombined">Birleşik (tedarikçiye göre)</button>
+          <button type="button" class="btn orders-view-btn" data-view="branch" data-i18n="ordersViewBranch">Şubeye göre</button>
+        </div>
+        <p id="ordersSummary" class="card-subtitle"></p>
+        <div class="form-row two-col">
+          <button id="ordersCopyAllBtn" type="button" class="btn btn-primary" data-i18n="ordersCopyAll">Hepsini kopyala</button>
+          <button id="ordersCsvBtn" type="button" class="btn" data-i18n="ordersCsvBtn">Excel (CSV) indir</button>
+        </div>
+      </div>
+      <div id="ordersContent"></div>
+    </section>
+
     <section id="tab-owner-transfer" class="tab-panel">
       <div class="card">
         <p class="card-title" data-i18n="transferTitle">🔁 Şubeler Arası Transfer</p>
