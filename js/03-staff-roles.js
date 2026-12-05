@@ -5,6 +5,7 @@ import { reapplySimpleModeIfSet } from './18-settings-backup.js';
 import { switchTab } from './20-navigation.js';
 import { enterOwnerMode, leaveOwnerMode, OWNER_TABS } from './40-owner-console.js';
 import { blockedFor } from './47-staff-permissions.js';
+import { createLoginFlow, disableStaffLogin } from './49-staff-accounts.js';
 import { clearPinFailures, hashPin, isHashedPin, lockRemainingMs, registerPinFailure, verifyPin } from './42-pin-security.js';
 
 export function applyAccountTypeUI() {
@@ -138,17 +139,29 @@ export function renderStaffList() {
               <p class="staff-row-name">${escapeHtml(s.name)}</p>
               <p class="staff-row-role">${roleLabel}</p>
             </div>
-            <button class="staff-remove-btn" data-index="${i}" aria-label="Kaldır"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+            <span>
+              ${s.authUid ? `<small class="staff-login-email">${escapeHtml(s.authEmail || "")}</small>` : `<button type="button" class="staff-login-btn" data-index="${i}">${escapeHtml(state.t("staffLoginCreateBtn"))}</button>`}
+              <button class="staff-remove-btn" data-index="${i}" aria-label="Kaldır"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+            </span>
           </div>`;
       })
       .join("");
 
     listEl.querySelectorAll(".staff-remove-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
+        const member = state.staffMembers[Number(btn.dataset.index)];
+        if (member) await disableStaffLogin(member); // giriş hesabı varsa erişimi kapat
         state.staffMembers.splice(Number(btn.dataset.index), 1);
         save();
         renderStaffList();
         showToast(state.t("staffRemoved"), "success");
+      });
+    });
+    listEl.querySelectorAll(".staff-login-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const member = state.staffMembers[Number(btn.dataset.index)];
+        const ownBusinessId = (state.originalDocRef || state.docRef).id;
+        if (member) await createLoginFlow(ownBusinessId, member);
       });
     });
   }
@@ -222,6 +235,11 @@ function showPickerScreen() {
  *  - Yerel (bulutsuz) kullanımda eski davranış korunur.
  */
 export function checkStaffSelection() {
+    if (state.staffAccess) {
+      // Kendi giriş hesabıyla gelen çalışan: kimlik sabit, PIN/seçim ekranı yok.
+      applyRoleRestrictionsUI();
+      return;
+    }
     const isAdmin = state.currentUser && state.currentUser.uid === state.ADMIN_UID;
     const cloud = Boolean(state.currentUser);
     if (isAdmin || state.viewingBranchUid || (!cloud && !state.staffMembers.length)) {
@@ -425,7 +443,7 @@ export function applyRoleRestrictionsUI() {
 export function updateSwitchUserButtonVisibility() {
     const btn = document.getElementById("switchUserBtn");
     if (!btn) return;
-    btn.style.display = state.staffMembers.length > 0 || (state.currentUser && state.ownerPin) ? "inline-flex" : "none";
+    btn.style.display = !state.staffAccess && (state.staffMembers.length > 0 || (state.currentUser && state.ownerPin)) ? "inline-flex" : "none";
   }
 
 export function switchUser() {

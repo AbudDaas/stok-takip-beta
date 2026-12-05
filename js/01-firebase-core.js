@@ -4,6 +4,7 @@ import { applyAccountTypeUI, checkStaffSelection } from './03-staff-roles.js';
 import { productAlreadyExists } from './05-products.js';
 import { loadAdminBusinessList, loadAdminFeedback } from './14-admin-panel.js';
 import { maybeCreateDailyBackup, reapplySimpleModeIfSet } from './18-settings-backup.js';
+import { lookupStaffAccess } from './49-staff-accounts.js';
 import { checkOnboarding } from './19-onboarding.js';
 import { renderAll } from './20-navigation.js';
 import { checkDataSize, validateBackup } from './43-data-guard.js';
@@ -64,9 +65,26 @@ export function handleAuthChange(user) {
       document.getElementById("authScreen").style.display = "none";
       document.getElementById("logoutBtn").style.display = "flex";
       showApp(true);
-      state.docRef = state.db.collection("isletmeler").doc(user.uid);
       setSyncStatus("connecting");
-      attachFirestoreListener();
+      state.staffAccess = null;
+      document.body.classList.remove("staff-session");
+      // Bu kullanıcı bir ÇALIŞAN mı? (staffAccess belgesi) Çalışansa işletmenin belgesine kendi hesabıyla bağlanır.
+      resolveSession(user).then((access) => {
+        if (state.currentUser !== user) return; // bu arada çıkış yapıldı
+        if (access === "disabled") {
+          showToast(state.t("staffLoginDisabledMsg"), "error");
+          state.auth.signOut();
+          return;
+        }
+        if (access) {
+          state.staffAccess = access;
+          document.body.classList.add("staff-session");
+          state.docRef = state.db.collection("isletmeler").doc(access.businessId);
+        } else {
+          state.docRef = state.db.collection("isletmeler").doc(user.uid);
+        }
+        attachFirestoreListener();
+      });
       const importBtn = document.getElementById("importBackupBtn");
       if (importBtn) importBtn.style.display = hasImportableLocalBackup() ? "flex" : "none";
 
@@ -80,6 +98,8 @@ export function handleAuthChange(user) {
       }
     } else {
       state.currentUser = null;
+      state.staffAccess = null;
+      document.body.classList.remove("staff-session");
       try {
         sessionStorage.removeItem("bakkal_current_staff_id");
       } catch (e) {}
@@ -100,6 +120,22 @@ export function handleAuthChange(user) {
       if (adminNavBtn) adminNavBtn.style.display = "none";
     }
   }
+
+/**
+ * Oturum türünü belirler: çalışan erişim belgesi | "disabled" | null (işletme sahibi).
+ * Ağ hatasında birkaç kez dener; yine olmazsa sahip gibi devam eder (kayıt kuralları yine korur).
+ */
+async function resolveSession(user) {
+  for (let i = 0; i < 3; i++) {
+    const access = await lookupStaffAccess(user.uid);
+    if (access !== "error") {
+      if (access && access.disabled === true) return "disabled";
+      return access;
+    }
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  return null;
+}
 
 // Tanılama: konsolda localStorage.setItem("bakkal_debug_snapshots","1") yazıp sayfayı yenilersen,
 // her Firestore bildiriminde HANGİ alanın değiştiği ve kimin yazdığı konsola yazılır.
@@ -165,6 +201,11 @@ export function attachFirestoreListener() {
             handleDisabledAccount();
             return;
           }
+        }
+        // Çalışan oturumu: işletme belgesi yoksa/kapatılmışsa ASLA yeni işletme açma.
+        if (state.staffAccess && !snap.exists && !snap.metadata.fromCache) {
+          handleDisabledAccount();
+          return;
         }
         // Kapatılmış (silinmiş) şube hesabı: hiçbir veri yüklenmeden oturum kapatılır.
         if (snap.exists && snap.data().accountDisabled === true && !state.viewingBranchUid) {
@@ -268,6 +309,15 @@ export function attachFirestoreListener() {
           state.dailyResetConfig = [];
           state.breadWhatsAppNumber = "";
           state.priceChangeLog = [];
+        }
+        if (state.staffAccess) {
+          // Çalışan oturumu: kimlik, giriş hesabına bağlı çalışan kaydıdır (PIN ekranı yok).
+          const me = state.staffMembers.find((s) => s.id === state.staffAccess.staffId && s.authUid === state.currentUser.uid);
+          if (!me) {
+            handleDisabledAccount();
+            return;
+          }
+          state.currentStaff = me;
         }
         applyAccountTypeUI();
         checkStaffSelection();

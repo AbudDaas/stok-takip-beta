@@ -158,7 +158,7 @@ export function renderDataSize() {
 export function maybeCreateDailyBackup() {
     if (state.viewingBranchUid) return; // bir şubeyi görüntülerken yedek almıyoruz, sadece kendi hesabında
     if (!state.products.length && !state.sales.length) return; // gerçekten veri yoksa boş bir yedek almaya gerek yok
-    if (!state.docRef) return;
+    if (!state.docRef || state.staffAccess) return; // çalışan oturumu yedek almaz
 
     const todayKey = new Date().toISOString().slice(0, 10);
     let lastBackupDate = null;

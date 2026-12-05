@@ -54,6 +54,7 @@ state.chainShowFinance = false;
 state.branchMeta = {};
 state.ownerBranchFilter = "all";
 state.transfers = [];
+state.staffAccess = null; // çalışan oturumunda erişim belgesi (staffAccess/{uid}), sahipte null
 state.creditControl = { enabled: false, limit: 0, dueDays: 0, mode: "block" };
 state.lastBulkPrice = null;
 state.wasteLog = [];

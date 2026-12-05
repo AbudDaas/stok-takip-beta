@@ -13,6 +13,7 @@ import { state } from './00-state.js';
 import { escapeHtml, genId, showToast } from './02-utils.js';
 import { getActorName } from './03-staff-roles.js';
 import { hashPin } from './42-pin-security.js';
+import { createLoginFlow, disableStaffLogin, hasLogin, syncAccess } from './49-staff-accounts.js';
 import { filterBranches } from './40-owner-console.js';
 import { addStaffToList, effectivePerms, lastActivity, PERMISSIONS, removeStaffFromList, setStaffPerm, setStaffRole } from './47-staff-permissions.js';
 
@@ -42,7 +43,7 @@ async function updateBranchStaff(branchUid, mutate, auditAction, auditDetails) {
       if (!r.ok) return r;
       const log = [...(d.auditLog || []), { timestamp: new Date().toISOString(), actor, action: auditAction, details: auditDetails }];
       tx.update(ref, { staffMembers: r.list, auditLog: log.length > 300 ? log.slice(log.length - 300) : log, _rev: (Number(d._rev) || 0) + 1 });
-      return { ok: true };
+      return { ok: true, list: r.list };
     });
     return res;
   } catch (e) {
@@ -51,8 +52,13 @@ async function updateBranchStaff(branchUid, mutate, auditAction, auditDetails) {
   }
 }
 
-async function run(branchUid, mutate, action, details, successKey) {
+async function run(branchUid, mutate, action, details, successKey, staffId) {
   const r = await updateBranchStaff(branchUid, mutate, action, details);
+  if (r.ok && staffId) {
+    // Rol/yetki değiştiyse giriş hesabının erişim kaydını eşitle (kurallar buna bakar).
+    const member = (r.list || []).find((s) => s.id === staffId);
+    if (member) await syncAccess(branchUid, member);
+  }
   if (r.ok) {
     showToast(t(successKey), "success");
     const { loadBranches } = await import('./13-branches-chain.js');
@@ -94,6 +100,7 @@ export function renderOwnerStaff(allBranches) {
                           <option value="manager" ${s.role === "manager" ? "selected" : ""}>${escapeHtml(t("staffRoleManager"))}</option>
                           <option value="cashier" ${s.role !== "manager" ? "selected" : ""}>${escapeHtml(t("staffRoleCashier"))}</option>
                         </select>
+                        ${hasLogin(s) ? `<small>${escapeHtml(s.authEmail || "")}</small>` : `<button type="button" class="staff-login-btn owner-staff-login" data-branch="${escapeHtml(b.uid)}" data-id="${escapeHtml(s.id)}">${escapeHtml(t("staffLoginCreateBtn"))}</button>`}
                         <button type="button" class="staff-remove-btn owner-staff-remove" data-branch="${escapeHtml(b.uid)}" data-id="${escapeHtml(s.id)}" data-name="${escapeHtml(s.name)}" aria-label="${escapeHtml(t("ownerStaffRemove"))}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                       </span></div>
                     <details data-k="${escapeHtml(k)}" ${open.has(k) ? "open" : ""}><summary>${escapeHtml(t("ownerStaffPerms"))}</summary>${perms}</details>
@@ -129,18 +136,34 @@ export function initOwnerStaff() {
   box.addEventListener("change", (e) => {
     const sel = e.target.closest(".owner-role-select");
     if (sel) {
-      run(sel.dataset.branch, (list) => setStaffRole(list, sel.dataset.id, sel.value), "Çalışan rolü değişti (merkez)", `${sel.dataset.id} → ${sel.value}`, "ownerStaffSaved");
+      run(sel.dataset.branch, (list) => setStaffRole(list, sel.dataset.id, sel.value), "Çalışan rolü değişti (merkez)", `${sel.dataset.id} → ${sel.value}`, "ownerStaffSaved", sel.dataset.id);
       return;
     }
     const chk = e.target.closest(".owner-perm-check");
     if (chk) {
-      run(chk.dataset.branch, (list) => setStaffPerm(list, chk.dataset.id, chk.dataset.key, chk.checked), "Çalışan yetkisi değişti (merkez)", `${chk.dataset.id}: ${chk.dataset.key}=${chk.checked}`, "ownerStaffSaved");
+      run(chk.dataset.branch, (list) => setStaffPerm(list, chk.dataset.id, chk.dataset.key, chk.checked), "Çalışan yetkisi değişti (merkez)", `${chk.dataset.id}: ${chk.dataset.key}=${chk.checked}`, "ownerStaffSaved", chk.dataset.id);
     }
   });
-  box.addEventListener("click", (e) => {
+  box.addEventListener("click", async (e) => {
+    const loginBtn = e.target.closest(".owner-staff-login");
+    if (loginBtn) {
+      const branch = (state.loadedBranches || []).find((b) => b.uid === loginBtn.dataset.branch);
+      const member = branch && (branch.staffMembers || []).find((x) => x.id === loginBtn.dataset.id);
+      if (member) {
+        const r = await createLoginFlow(branch.uid, member);
+        if (r.ok) {
+          const { loadBranches } = await import('./13-branches-chain.js');
+          loadBranches();
+        }
+      }
+      return;
+    }
     const btn = e.target.closest(".owner-staff-remove");
     if (!btn) return;
     if (!confirm(t("ownerStaffRemoveConfirm").replace("{name}", btn.dataset.name))) return;
+    const br = (state.loadedBranches || []).find((b) => b.uid === btn.dataset.branch);
+    const target = br && (br.staffMembers || []).find((x) => x.id === btn.dataset.id);
+    if (target) await disableStaffLogin(target);
     run(btn.dataset.branch, (list) => removeStaffFromList(list, btn.dataset.id), "Çalışan silindi (merkez)", btn.dataset.name, "staffRemoved");
   });
 }

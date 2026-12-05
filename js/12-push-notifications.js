@@ -37,6 +37,7 @@ export function enableNotifications() {
               showToast(state.t("notifError"), "error");
               return;
             }
+            if (state.staffAccess) return; // bildirim kaydı işletme sahibine ait
             return state.docRef
               .set({ fcmTokens: firebase.firestore.FieldValue.arrayUnion(fcmToken) }, { merge: true })
               .then(() => {

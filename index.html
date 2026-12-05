@@ -1452,7 +1452,7 @@
         <p class="settings-about-row"><span data-i18n="settingsLastUpdate">Son güncelleme</span>: 21.07.2026</p>
       </div>
 
-      <div class="card">
+      <div class="card owner-only">
         <p class="card-title" data-i18n="ownerPinTitle">🔒 Sahip PIN'i</p>
         <p class="card-subtitle" data-i18n="ownerPinSubtitle">Personel eklediysen, bunu MUTLAKA belirle — yoksa herhangi bir çalışan "İşletme sahibiyim" deyip şifresiz tam yetki alabilir.</p>
         <div class="form-row">
@@ -1464,7 +1464,7 @@
         <p id="ownerPinStatus" class="card-subtitle" style="margin-top:8px;"></p>
       </div>
 
-      <div class="card">
+      <div class="card owner-only">
         <p class="card-title" data-i18n="staffMgmtTitle">Personel Yönetimi</p>
         <p class="card-subtitle" data-i18n="staffMgmtSubtitle">Kasiyer eklersen, o kişi sadece Kasa/Satış/Veresiye görür — ürün, ayar ve stok bilgilerine erişemez.</p>
         <div class="form-row">
@@ -1591,7 +1591,7 @@
     <section id="tab-owner-staff" class="tab-panel">
       <div class="card">
         <p class="card-title" data-i18n="ownerStaffTitle">👥 Çalışanlar ve Yetkiler</p>
-        <p class="card-subtitle" data-i18n="ownerStaffNote">Şubelere müdür veya kasiyer ata, yetkilerini belirle. Üstteki şube filtresi geçerlidir. Yetki kısıtları arayüzdedir: aynı hesapla girildiği için teknik bilgisi olan biri aşabilir.</p>
+        <p class="card-subtitle" data-i18n="ownerStaffNote">Şubelere müdür veya kasiyer ata, yetkilerini belirle. Üstteki şube filtresi geçerlidir. Çalışana "Giriş hesabı" açarsan yazma yetkisi sunucuda da sınırlanır; hesapsız (PIN ile) girenlerde kısıt yalnız arayüzdedir.</p>
         <div class="form-row two-col">
           <select id="ownerStaffBranch"></select>
           <select id="ownerStaffRole"><option value="cashier" data-i18n="staffRoleCashier">Kasiyer</option><option value="manager" data-i18n="staffRoleManager">Müdür</option></select>

@@ -20,7 +20,7 @@ function fiscalSecretRef() {
 export async function ensureFiscalKey() {
     const base = state.originalDocRef || state.docRef;
     const ref = fiscalSecretRef();
-    if (!base || !ref || state.viewingBranchUid) return state.fiscalApiKey;
+    if (!base || !ref || state.viewingBranchUid || state.staffAccess) return state.fiscalApiKey;
     try {
       if (state.fiscalKeyLegacy && state.fiscalApiKey) {
         await ref.set({ apiKey: state.fiscalApiKey }, { merge: true });
