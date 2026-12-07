@@ -55,10 +55,41 @@ export function showApp(show) {
     document.querySelector(".bottom-nav").style.display = show ? "flex" : "none";
   }
 
+const FLASH_KEY = "bakkal_flash";
+
+/** Sayfa yenilendikten sonra bir kez gösterilecek mesaj (örn. "hesap kapatıldı"). */
+export function setFlashMessage(key) {
+  try {
+    sessionStorage.setItem(FLASH_KEY, key);
+  } catch (e) {}
+}
+
+/**
+ * Hesap değişti ya da çıkış yapıldı: önceki hesabın bellekteki TÜM verisini (ürün, satış, ayarlar, personel,
+ * şubeler, patron paneli, ekrandaki listeler) kalıntısız temizlemenin tek güvenilir yolu sayfayı yeniden yüklemektir.
+ * Alan alan sıfırlamak yeni eklenen her alanda unutulur ve bir önceki hesabın verisi yeni hesapta görünür.
+ */
+function resetForAccountChange() {
+  try {
+    sessionStorage.removeItem("bakkal_current_staff_id");
+  } catch (e) {}
+  document.body.classList.remove("owner-mode", "owner-menu-open", "staff-session");
+  showApp(false);
+  const shell = document.getElementById("ownerShell");
+  if (shell) shell.style.display = "none";
+  window.location.reload();
+}
+
 export function handleAuthChange(user) {
     if (state.firestoreUnsubscribe) {
       state.firestoreUnsubscribe();
       state.firestoreUnsubscribe = null;
+    }
+    const previous = state.currentUser;
+    if (previous && (!user || previous.uid !== user.uid)) {
+      state.currentUser = null;
+      resetForAccountChange();
+      return;
     }
     if (user) {
       state.currentUser = user;
@@ -72,7 +103,7 @@ export function handleAuthChange(user) {
       resolveSession(user).then((access) => {
         if (state.currentUser !== user) return; // bu arada çıkış yapıldı
         if (access === "disabled") {
-          showToast(state.t("staffLoginDisabledMsg"), "error");
+          setFlashMessage("staffLoginDisabledMsg");
           state.auth.signOut();
           return;
         }
@@ -116,6 +147,13 @@ export function handleAuthChange(user) {
       document.getElementById("logoutBtn").style.display = "none";
       showApp(false);
       setSyncStatus("local");
+      try {
+        const flash = sessionStorage.getItem(FLASH_KEY);
+        if (flash) {
+          sessionStorage.removeItem(FLASH_KEY);
+          showToast(state.t(flash), "error");
+        }
+      } catch (e) {}
       const adminNavBtn = document.getElementById("adminNavBtn");
       if (adminNavBtn) adminNavBtn.style.display = "none";
     }
@@ -178,7 +216,7 @@ function handleDisabledAccount() {
   state.sales = [];
   state.customers = [];
   state.payments = [];
-  showToast(state.t("accountDisabledMsg"), "error");
+  setFlashMessage("accountDisabledMsg");
   state.auth.signOut().finally(() => {
     setTimeout(() => {
       _disabledHandled = false;
