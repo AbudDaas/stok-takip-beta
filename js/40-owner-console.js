@@ -32,6 +32,7 @@ export const OWNER_NAV = [
   { tab: "tab-owner-staff", icon: "fa-users", key: "ownerNavStaff" },
   { tab: "tab-owner-reports", icon: "fa-chart-line", key: "ownerNavReports" },
   { tab: "tab-owner-assistant", icon: "fa-lightbulb", key: "ownerNavAssistant" },
+  { tab: "tab-owner-trend", icon: "fa-wand-magic-sparkles", key: "ownerNavTrend" },
   { tab: "tab-settings", icon: "fa-gear", key: "ownerNavSettings" }
 ];
 export const OWNER_TABS = OWNER_NAV.map((n) => n.tab);

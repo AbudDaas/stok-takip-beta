@@ -1605,6 +1605,30 @@
       <div id="ownerStaffList"></div>
     </section>
 
+    <section id="tab-owner-trend" class="tab-panel">
+      <div class="card">
+        <p class="card-title" data-i18n="trendTitle">🔮 Yapay Zeka Destekli Trend Ürün Tahmin Sistemi (YZTTS)</p>
+        <p class="card-subtitle" data-i18n="trendNote">Kategoriyi seç; sistem sadece o kategoride aday ürünleri senin filtrelerinle puanlar. Otomatik: hesap açılırken seçilen iş kolundan gelir. Web taraması bu sürümde yok; aday verisini Trendyol'dan elle girersin. Skor tahmindir, satış garantisi değildir.</p>
+        <div class="form-row"><label class="field-label" data-i18n="trendCategoryLabel">Kategori</label><select id="trendCategory"></select></div>
+      </div>
+      <div class="card owner-card"><p class="owner-section-title" data-i18n="trendSignalsTitle">Doğrulanmış trend sinyalleri</p><div id="trendSignals"></div></div>
+      <div class="card owner-card">
+        <p class="owner-section-title" data-i18n="trendFiltersTitle">Filtreler</p>
+        <div class="form-row two-col"><input id="trendMaxCost" type="number" min="0" step="any" data-i18n-placeholder="trendMaxCost" placeholder="En çok birim maliyet" /><input id="trendShipping" type="number" min="0" step="any" data-i18n-placeholder="trendShipping" placeholder="Kargo" /></div>
+        <div class="form-row two-col"><input id="trendMinReviews" type="number" min="0" data-i18n-placeholder="trendMinReviews" placeholder="En az yorum" /><input id="trendMaxReviews" type="number" min="0" data-i18n-placeholder="trendMaxReviews" placeholder="En çok yorum" /></div>
+        <div class="form-row"><input id="trendMinMult" type="number" min="1" step="any" data-i18n-placeholder="trendMinMult" placeholder="Asgari kat (fiyat / toplam maliyet)" /></div>
+        <button id="trendSaveFiltersBtn" type="button" class="btn btn-primary btn-block" data-i18n="trendSaveFilters">Filtreleri kaydet</button>
+      </div>
+      <div class="card owner-card">
+        <p class="owner-section-title" data-i18n="trendAddTitle">Aday ürün ekle</p>
+        <div class="form-row"><input id="trendName" type="text" data-i18n-placeholder="trendName" placeholder="Ürün adı" /></div>
+        <div class="form-row two-col"><input id="trendCost" type="number" min="0" step="any" data-i18n-placeholder="trendCost" placeholder="Birim maliyet" /><input id="trendPrice" type="number" min="0" step="any" data-i18n-placeholder="trendPrice" placeholder="Satış fiyatı" /></div>
+        <div class="form-row two-col"><input id="trendReviews" type="number" min="0" data-i18n-placeholder="trendReviews" placeholder="Trendyol yorum sayısı" /><input id="trendGrowth" type="number" step="any" data-i18n-placeholder="trendGrowth" placeholder="Büyüme % (isteğe bağlı)" /></div>
+        <button id="trendAddBtn" type="button" class="btn btn-primary btn-block" data-i18n="trendAddBtn">Ekle ve puanla</button>
+      </div>
+      <div id="trendResults"></div>
+    </section>
+
     <section id="tab-owner-reports" class="tab-panel">
       <div class="card">
         <p class="card-title" data-i18n="reportsTitle">📈 Merkez Raporları</p>

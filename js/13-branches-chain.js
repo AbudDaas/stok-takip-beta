@@ -9,6 +9,7 @@ import { renderChainDashboard } from './39-chain-dashboard.js';
 import { renderTransferPanel } from './44-branch-transfer.js';
 import { renderCombinedOrders } from './45-combined-orders.js';
 import { renderChainReports } from './46-chain-reports.js';
+import { renderTrend } from './50-trend-system.js';
 import { renderOwnerStaff } from './48-owner-staff.js';
 
 export function calcTodaySalesTotal(salesArr) {
@@ -50,6 +51,7 @@ export function loadBranches() {
         renderCombinedOrders(branches);
         renderChainReports(branches);
         renderOwnerStaff(branches);
+        renderTrend();
       })
       .catch((e) => {
         console.error("Şube listesi okunamadı", e);

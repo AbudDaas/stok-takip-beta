@@ -16,6 +16,19 @@ import { summarizeByStaff } from "../js/33-staff-sales-report.js";
 import { dayKey, getOpeningFor, openingValueLocal, upsertOpening } from "../js/34-cash-opening.js";
 import { buildWasteRecord, summarizeWaste } from "../js/35-waste.js";
 import { applyPlan, computeNewValue, planBulkUpdate, restoreSnapshot } from "../js/36-bulk-price.js";
+import { checkLimit, listOverdueCustomers, normalizeCreditSettings, openDebtItems, overdueInfo } from "../js/37-credit-control.js";
+import { buildReceipt, escposFromRaster, normalizeReceiptSettings, rasterFromRGBA } from "../js/38-receipt.js";
+import { chainTotals, compareStock, criticalAlerts, moneyTotals, summarizeBranch } from "../js/39-chain-dashboard.js";
+import { branchStatus, filterBranches, needOrderCount, outOfStockProducts, recentOperations, scaleBars, topLowProducts } from "../js/40-owner-console.js";
+import { analyzeBranch, costImpact, fastMovers, overstock, runningOutSoon, supplierComparison, transferSuggestions } from "../js/41-smart-assistant.js";
+import { clearPinFailures, hashPin, isHashedPin, lockDelayFor, lockRemainingMs, registerPinFailure, verifyPin } from "../js/42-pin-security.js";
+import { DOC_LIMIT_BYTES, estimateDocBytes, sizeLevel, validateBackup } from "../js/43-data-guard.js";
+import { applyTransfer, buildTransferRecord, checkTransfer, normalizeQty, productKey } from "../js/44-branch-transfer.js";
+import { branchNeeds, combineOrders, groupBySupplier, orderText, ordersCsv, recentPurchases } from "../js/45-combined-orders.js";
+import { categoryFromBusiness, evaluateCandidate, rankCandidates, resolveCategory } from "../js/50-trend-system.js";
+import { activityFeed, branchSalesReport, chainSalesReport, feedCsv, periodRange, salesCsv, staffActivity } from "../js/46-chain-reports.js";
+import { addStaffToList, blockedFor, effectivePerms, lastActivity, normalizePerms, removeStaffFromList, setStaffPerm, setStaffRole } from "../js/47-staff-permissions.js";
+import { buildAccessDoc, generatePassword, hasLogin, isStrongEnough, isValidEmail, suggestStaffEmail } from "../js/49-staff-accounts.js";
 import worker from "../r2-worker/worker.js";
 import { clearBrokenImages, isImageBroken, markImageBroken } from "../js/32-image-storage.js";
 import { productRowHtml } from "../js/05-products.js";
@@ -902,6 +915,166 @@ test("toplu fiyat: kategori, hedef, uygula ve geri al", () => {
   assert.strictEqual(products[0].price, 100);
   assert.strictEqual(products[1].bulkDiscountValue, 20);
 });
+test("veresiye limiti: sınır, 0 = sınırsız, kalan limit", () => {
+  assert.ok(!checkLimit({ debt: 0, add: 500, limit: 0 }).exceeds);
+  assert.ok(!checkLimit({ debt: 400, add: 100, limit: 500 }).exceeds);
+  const r = checkLimit({ debt: 400, add: 101, limit: 500 });
+  assert.ok(r.exceeds);
+  assert.strictEqual(r.available, 100);
+  assert.deepStrictEqual(normalizeCreditSettings({ enabled: 1, limit: "-5", dueDays: "7.8", mode: "x" }), { enabled: true, limit: 0, dueDays: 7, mode: "block" });
+});
+test("veresiye vadesi: ödemeler en eski borçtan düşer, gecikme ve liste", () => {
+  const day = 86400000;
+  const now = new Date("2026-11-23T12:00:00Z").getTime();
+  const sales = [
+    { id: "s1", paymentType: "veresiye", customerId: "c1", total: 100, timestamp: new Date(now - 40 * day).toISOString() },
+    { id: "s2", paymentType: "veresiye", customerId: "c1", total: 50, timestamp: new Date(now - 5 * day).toISOString() },
+    { id: "s3", paymentType: "veresiye", customerId: "c2", total: 30, timestamp: new Date(now - 2 * day).toISOString() }
+  ];
+  const payments = [{ customerId: "c1", amount: 60 }];
+  const items = openDebtItems(sales, payments, "c1", "SYP");
+  assert.strictEqual(items.length, 2);
+  assert.strictEqual(items[0].remaining, 40); // ödeme eski borçtan düştü
+  const info = overdueInfo(items, 30, now);
+  assert.strictEqual(info.overdueAmount, 40);
+  assert.strictEqual(info.oldestDays, 10);
+  assert.strictEqual(overdueInfo(items, 0, now).overdueAmount, 0);
+  const list = listOverdueCustomers([{ id: "c1", name: "A" }, { id: "c2", name: "B" }], sales, payments, 30, "SYP", now);
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].customer.id, "c1");
+  assert.strictEqual(list[0].debt, 90);
+});
+test("fiş: ayar normalleştirme ve belge içeriği", () => {
+  assert.deepStrictEqual(normalizeReceiptSettings({ enabled: 1, connection: "x", paper: "80", baud: 5, lang: "ar" }).connection, "system");
+  const n = normalizeReceiptSettings({ paper: "80", baud: "115200", lang: "zz" });
+  assert.strictEqual(n.paper, 80);
+  assert.strictEqual(n.baud, 115200);
+  assert.strictEqual(n.lang, "auto");
+  const sale = { id: "abc123xyz", timestamp: "2026-11-23T10:00:00Z", currency: "TRY", paymentType: "veresiye", customerName: "Ali", staffName: "Sara", subtotal: 100, discount: 10, total: 90, items: [{ name: "Ekmek", qty: 2, price: 50, unit: "adet" }] };
+  const doc = buildReceipt(sale, { lang: "ar", shopName: "Bakkal", footer: "" });
+  assert.strictEqual(doc[0].text, "Bakkal");
+  assert.ok(doc.some((e) => e.t === "item" && e.name === "Ekmek"));
+  assert.ok(doc.some((e) => e.k === "الخصم"));
+  assert.ok(doc.some((e) => e.k === "دين"));
+  assert.strictEqual(doc[doc.length - 1].text, "شكراً لزيارتكم");
+});
+test("fiş: raster ve ESC/POS komutları", () => {
+  // 10x2 piksel: ilk satır tamamen siyah, ikinci beyaz
+  const w = 10, h = 2, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (let x = 0; x < w; x++) { px[x * 4] = 0; px[x * 4 + 1] = 0; px[x * 4 + 2] = 0; }
+  const r = rasterFromRGBA(px, w, h);
+  assert.strictEqual(r.bytesPerRow, 2);
+  assert.deepStrictEqual(Array.from(r.data), [0xff, 0xc0, 0, 0]);
+  const out = escposFromRaster(r, h, { band: 96, cut: true });
+  assert.deepStrictEqual(Array.from(out.slice(0, 2)), [0x1b, 0x40]);
+  assert.deepStrictEqual(Array.from(out.slice(2, 10)), [0x1d, 0x76, 0x30, 0, 2, 0, 2, 0]);
+  assert.deepStrictEqual(Array.from(out.slice(-4)), [0x1d, 0x56, 0x42, 0]);
+  // bantlama: 200 satır → 3 GS v 0 bloğu
+  const big = escposFromRaster({ data: new Uint8Array(2 * 200), bytesPerRow: 2 }, 200, { band: 96 });
+  let n = 0;
+  for (let i = 0; i < big.length - 2; i++) if (big[i] === 0x1d && big[i + 1] === 0x76 && big[i + 2] === 0x30) n++;
+  assert.strictEqual(n, 3);
+});
+test("merkez paneli: şube özeti, toplamlar, uyarılar, karşılaştırma", () => {
+  const now = new Date("2026-11-26T16:00:00").getTime();
+  const A = { uid: "a", branchName: "A", currency: "TRY", products: [
+    { name: "Süt", barcode: "1", qty: 0, min: 5, price: 10, costPrice: 6 },
+    { name: "Ekmek", qty: 3, min: 5, price: 5, costPrice: 3 },
+    { name: "Su", qty: 50, min: 5, price: 2, costPrice: 1 }],
+    sales: [{ timestamp: "2026-11-26T10:00:00", total: 100, profit: 30 }, { timestamp: "2026-11-02T10:00:00", total: 50, profit: 10 }],
+    expenses: [{ timestamp: "2026-11-05T10:00:00", amount: 20 }], supplierTransactions: [{ type: "debt", timestamp: "2026-11-06T10:00:00", amount: 70 }, { type: "payment", timestamp: "2026-11-06T10:00:00", amount: 40 }] };
+  const B = { uid: "b", branchName: "B", currency: "USD", products: [{ name: "Süt", barcode: "1", qty: 8, min: 5, price: 1, costPrice: 0.5 }], sales: [] };
+  const sa = summarizeBranch(A, "TRY", now);
+  assert.strictEqual(sa.outCount, 1);
+  assert.strictEqual(sa.lowCount, 1);
+  assert.strictEqual(sa.totalQty, 53);
+  assert.strictEqual(sa.stockCost, 3 * 3 + 50 * 1);
+  assert.strictEqual(sa.todaySales, 100);
+  assert.strictEqual(sa.monthProfit, 40);
+  assert.strictEqual(sa.monthExpenses, 20);
+  assert.strictEqual(sa.monthPurchases, 70);
+  const sb = summarizeBranch(B, "TRY", now);
+  assert.deepStrictEqual(moneyTotals([sa, sb], "todaySales"), { TRY: 100, USD: 0 });
+  assert.strictEqual(chainTotals([sa, sb]).productCount, 4);
+  const alerts = criticalAlerts([sa, sb], now);
+  assert.ok(alerts.some((a) => a.type === "out" && a.severity === "high" && a.branch === "A"));
+  assert.ok(alerts.some((a) => a.type === "nosales" && a.branch === "B"));
+  const rows = compareStock([A, B], {});
+  const sut = rows.find((r) => r.name === "Süt");
+  assert.strictEqual(sut.perBranch.a.qty, 0);
+  assert.strictEqual(sut.perBranch.b.qty, 8);
+  assert.strictEqual(sut.total, 8);
+  assert.strictEqual(compareStock([A, B], { onlyProblem: true }).length, 2);
+  assert.strictEqual(compareStock([A, B], { query: "su" }).length, 1);
+});
+test("yönetim paneli: durum, listeler, çubuk ölçeği, filtre", () => {
+  const A = { uid: "a", branchName: "A", products: [{ name: "Süt", qty: 0, min: 5 }, { name: "Ekmek", qty: 1, min: 5 }, { name: "Su", qty: 9, min: 5 }], auditLog: [{ timestamp: "2026-11-01T10:00:00Z", action: "x", actor: "Ali" }, { timestamp: "2026-11-03T10:00:00Z", action: "y", actor: "Sara" }] };
+  const B = { uid: "b", branchName: "B", products: [{ name: "süt", qty: 0, min: 5 }, { name: "Çay", qty: 4, min: 8 }], auditLog: [{ timestamp: "2026-11-02T10:00:00Z", action: "z", actor: "Can" }] };
+  assert.strictEqual(filterBranches([A, B], "b").length, 1);
+  assert.strictEqual(filterBranches([A, B], "all").length, 2);
+  assert.strictEqual(branchStatus({ productCount: 10, outCount: 2, lowCount: 0 }), "critical");
+  assert.strictEqual(branchStatus({ productCount: 10, outCount: 1, lowCount: 0 }), "attention");
+  assert.strictEqual(branchStatus({ productCount: 10, outCount: 0, lowCount: 0 }), "ok");
+  const low = topLowProducts([A, B]);
+  assert.deepStrictEqual(low.map((r) => r.name), ["Ekmek", "Çay"]);
+  const out = outOfStockProducts([A, B]);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].branches.length, 2);
+  assert.strictEqual(needOrderCount([A, B]), 3);
+  assert.deepStrictEqual(recentOperations([A, B]).map((o) => o.action), ["y", "z", "x"]);
+  const bars = scaleBars([{ uid: "a", currency: "TRY", monthSales: 50 }, { uid: "b", currency: "TRY", monthSales: 100 }, { uid: "c", currency: "SYP", monthSales: 10 }], "monthSales");
+  assert.strictEqual(bars.get("a"), 50);
+  assert.strictEqual(bars.get("b"), 100);
+  assert.strictEqual(bars.get("c"), 100);
+});
+test("akıllı asistan: hız, bitiş tahmini, fazla stok, transfer, tedarikçi, maliyet etkisi", () => {
+  const now = new Date("2026-11-26T12:00:00Z").getTime();
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  // A: Su (id a1) günde 1 adet satıyor, 1000 adet stok → fazla. Çay (a2) hiç satmıyor → ölü.
+  const saleA = (d, qty, cost, price, id = "a1", name = "Su") => ({ timestamp: ago(d), items: [{ productId: id, name, qty, price, costPrice: cost }] });
+  const A = { uid: "A", branchName: "Kadıköy", currency: "TRY", suppliers: [{ id: "s1", name: "Toptan1" }],
+    products: [{ id: "a1", name: "Su", barcode: "111", qty: 1000, min: 10, costPrice: 4, price: 6, supplierId: "s1" }, { id: "a2", name: "Çay", qty: 50, min: 5, costPrice: 20, price: 30 }],
+    sales: [] };
+  for (let d = 1; d <= 30; d++) A.sales.push(saleA(d, 1, d <= 30 && d > 30 ? 3 : 4, 6));
+  const B = { uid: "B", branchName: "Antep", currency: "TRY", suppliers: [{ id: "s9", name: "Toptan2" }],
+    products: [{ id: "b1", name: "Su", barcode: "111", qty: 2, min: 10, costPrice: 5, price: 6, supplierId: "s9" }], sales: [] };
+  for (let d = 1; d <= 30; d++) B.sales.push(saleA(d, 2, 5, 6, "b1"));
+  const rows = [...analyzeBranch(A, now), ...analyzeBranch(B, now)];
+  const a1 = rows.find((r) => r.productId === "a1");
+  assert.strictEqual(a1.avgDaily, 1);
+  assert.strictEqual(a1.daysLeft, 1000);
+  const b1 = rows.find((r) => r.productId === "b1");
+  assert.strictEqual(b1.avgDaily, 2);
+  assert.strictEqual(b1.daysLeft, 1);
+  assert.strictEqual(fastMovers(rows, 1).find((r) => r.branchUid === "B").name, "Su");
+  const soon = runningOutSoon(rows, 7, now);
+  assert.strictEqual(soon.length, 1);
+  assert.strictEqual(soon[0].branchUid, "B");
+  const over = overstock(rows, 60);
+  assert.strictEqual(over.find((r) => r.productId === "a1").excess, 940);
+  assert.ok(over.find((r) => r.productId === "a2").dead);
+  const tr = transferSuggestions(rows, { horizonDays: 7, coverDays: 60 });
+  assert.strictEqual(tr.length, 1);
+  assert.strictEqual(tr[0].qty, 26); // 2/gün × 14 gün − 2 stok
+  assert.strictEqual(tr[0].from.branchUid, "A");
+  assert.strictEqual(tr[0].to.branchUid, "B");
+  const cmp = supplierComparison(rows);
+  assert.strictEqual(cmp.length, 1);
+  assert.strictEqual(cmp[0].best.branchName, "Kadıköy");
+  assert.strictEqual(cmp[0].others[0].extraPct, 25);
+  assert.strictEqual(cmp[0].others[0].saving, 60); // (5−4) × 60 adet (son 30 gün)
+  // maliyet etkisi: önceki 30 gün maliyet 4, son 30 gün maliyet 5, satış fiyatı 6 sabit
+  const C = { uid: "C", branchName: "C", currency: "TRY", products: [], sales: [] };
+  for (let d = 1; d <= 30; d++) C.sales.push(saleA(d, 1, 5, 6, "c1", "Süt"));
+  for (let d = 31; d <= 59; d++) C.sales.push(saleA(d, 1, 4, 6, "c1", "Süt"));
+  const imp = costImpact(C, now);
+  assert.strictEqual(imp.length, 1);
+  assert.strictEqual(imp[0].changePct, 25);
+  assert.strictEqual(imp[0].profitEffect, -30);
+  assert.strictEqual(imp[0].priceStale, true);
+  assert.strictEqual(imp[0].marginBefore, 33.3);
+  assert.strictEqual(imp[0].marginAfter, 16.7);
+});
 test("buildImageUrl / isLegacyStorageUrl", () => {
   assert.strictEqual(buildImageUrl("https://w.dev", "product-images/b/p.jpg", 5), "https://w.dev/img/product-images/b/p.jpg?v=5");
   assert.ok(isLegacyStorageUrl("https://firebasestorage.googleapis.com/v0/b/x/o/y?alt=media"));
@@ -1015,6 +1188,302 @@ test("worker: geçersiz yol, tür ve boyut reddedilir; CORS ön kontrolü çalı
   }
 });
 
+test("PIN: özetlenir, doğrulanır, düz metin saklanmaz", async () => {
+  const h = await hashPin("1234");
+  assert.ok(isHashedPin(h));
+  assert.ok(!h.includes("1234"));
+  assert.strictEqual(await verifyPin("1234", h), true);
+  assert.strictEqual(await verifyPin("1235", h), false);
+  assert.notStrictEqual(await hashPin("1234"), h); // tuz farklı
+});
+
+test("PIN: eski düz metin PIN hâlâ doğrulanır; boş PIN reddedilir", async () => {
+  assert.strictEqual(await verifyPin("4321", "4321"), true);
+  assert.strictEqual(await verifyPin("0000", "4321"), false);
+  assert.strictEqual(await verifyPin("", ""), false);
+});
+
+test("PIN: deneme sınırı kalıcı ve artan", () => {
+  assert.strictEqual(lockDelayFor(4), 0);
+  assert.strictEqual(lockDelayFor(5), 30000);
+  assert.strictEqual(lockDelayFor(10), 60000);
+  assert.ok(lockDelayFor(500) <= 15 * 60000);
+  clearPinFailures("u1");
+  const t0 = 1000000;
+  for (let i = 0; i < 4; i++) assert.strictEqual(registerPinFailure("u1", t0), 0);
+  assert.strictEqual(registerPinFailure("u1", t0), 30000);
+  assert.strictEqual(lockRemainingMs("u1", t0 + 1000), 29000);
+  assert.strictEqual(lockRemainingMs("u1", t0 + 31000), 0);
+  assert.strictEqual(lockRemainingMs("u2", t0), 0);
+  clearPinFailures("u1");
+  assert.strictEqual(lockRemainingMs("u1", t0), 0);
+});
+
+test("Yedek doğrulama: geçerli yedek geçer, bozuk yedek reddedilir", () => {
+  assert.strictEqual(validateBackup({ products: [{ name: "Süt", qty: 3, price: 10 }], sales: [{ items: [], total: 5 }] }).ok, true);
+  assert.strictEqual(validateBackup({}).ok, true);
+  assert.strictEqual(validateBackup(null).ok, false);
+  assert.strictEqual(validateBackup([]).ok, false);
+  assert.strictEqual(validateBackup({ products: "x" }).ok, false);
+  assert.strictEqual(validateBackup({ products: [{ qty: 1 }] }).ok, false);
+  assert.strictEqual(validateBackup({ products: [{ name: "a", price: "10" }] }).ok, false);
+  assert.strictEqual(validateBackup({ sales: [{ total: 1 }] }).ok, false);
+  assert.strictEqual(validateBackup({ customers: [5] }).ok, false);
+});
+
+test("Belge boyutu: seviyeler ve tahmin", () => {
+  assert.strictEqual(sizeLevel(0), "ok");
+  assert.strictEqual(sizeLevel(DOC_LIMIT_BYTES * 0.79), "ok");
+  assert.strictEqual(sizeLevel(DOC_LIMIT_BYTES * 0.8), "warn");
+  assert.strictEqual(sizeLevel(DOC_LIMIT_BYTES * 0.92), "danger");
+  assert.ok(estimateDocBytes({ products: [{ name: "a" }] }) > 10);
+});
+
+test("Transfer: depodan sonra raftan düşer, alan şubede artar, girdi değişmez", () => {
+  const src = [{ id: "a", name: "Süt", barcode: "111", qty: 5, warehouseQty: 3, unit: "adet", price: 10, costPrice: 7, min: 2 }];
+  const dst = [{ id: "x", name: "Süt", barcode: "111", qty: 1, unit: "adet" }];
+  const snapshot = JSON.stringify([src, dst]);
+  const r = applyTransfer(src, dst, "b:111", 5);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.src[0].warehouseQty, 0);
+  assert.strictEqual(r.src[0].qty, 3); // 3 depodan, 2 raftan
+  assert.strictEqual(r.dst[0].qty, 6);
+  assert.strictEqual(r.out.before, 8);
+  assert.strictEqual(r.out.after, 3);
+  assert.strictEqual(JSON.stringify([src, dst]), snapshot);
+});
+
+test("Transfer: alan şubede ürün yoksa yeni ürün açılır", () => {
+  const src = [{ id: "a", name: "Un", qty: 10, unit: "kg", price: 20, costPrice: 15, min: 3, category: "Gıda" }];
+  const r = applyTransfer(src, [], "n:un", 2.5);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.dst.length, 1);
+  assert.strictEqual(r.dst[0].qty, 2.5);
+  assert.strictEqual(r.dst[0].costPrice, 15);
+  assert.strictEqual(r.dst[0].category, "Gıda");
+  assert.notStrictEqual(r.dst[0].id, "a");
+  assert.strictEqual(r.in.created, true);
+});
+
+test("Transfer: fazla stok, geçersiz miktar, olmayan ürün reddedilir", () => {
+  const src = [{ id: "a", name: "Süt", barcode: "1", qty: 2, unit: "adet" }];
+  assert.strictEqual(applyTransfer(src, [], "b:1", 3).error, "stock");
+  assert.strictEqual(applyTransfer(src, [], "b:1", 0).error, "qty");
+  assert.strictEqual(applyTransfer(src, [], "b:1", 1.5).error, "qty"); // adet tam sayı olmalı
+  assert.strictEqual(applyTransfer(src, [], "b:1", -1).error, "qty");
+  assert.strictEqual(applyTransfer(src, [], "b:9", 1).error, "missing");
+  assert.strictEqual(normalizeQty(1.2345, "kg"), 1.235);
+  assert.strictEqual(normalizeQty("abc", "kg"), null);
+});
+
+test("Transfer: aynı şube ve farklı para birimi engellenir", () => {
+  const A = { uid: "A", branchName: "A", currency: "TRY", products: [{ name: "Süt", qty: 5, unit: "adet" }] };
+  const B = { uid: "B", branchName: "B", currency: "TRY", products: [] };
+  const C = { uid: "C", branchName: "C", currency: "SYP", products: [] };
+  assert.strictEqual(checkTransfer(A, A, "n:süt", 1).error, "same");
+  assert.strictEqual(checkTransfer(A, C, "n:süt", 1).error, "currency");
+  assert.strictEqual(checkTransfer(A, B, "n:süt", 1).ok, true);
+  const rec = buildTransferRecord({ from: A, to: B, product: A.products[0], qty: 1, actor: "Patron" });
+  assert.strictEqual(rec.status, "completed");
+  assert.strictEqual(rec.key, productKey(A.products[0]));
+});
+
+test("Birleşik sipariş: ihtiyaç hız ve minimuma göre, koli yuvarlama", () => {
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  const day = (d) => new Date(now - d * 86400000).toISOString();
+  const branch = {
+    uid: "A", branchName: "Merkez", currency: "TRY",
+    suppliers: [{ id: "s1", name: "Toptan A" }],
+    products: [
+      { id: "p1", name: "Süt", barcode: "1", qty: 5, unit: "adet", min: 2, costPrice: 10, supplierId: "s1", caseSize: 12 },
+      { id: "p2", name: "Tuz", qty: 1, min: 4, unit: "adet", costPrice: 3 },
+      { id: "p3", name: "Bol", qty: 500, min: 2, unit: "adet" }
+    ],
+    sales: [{ id: "x", timestamp: day(1), items: [{ id: "p1", name: "Süt", qty: 30 }], total: 1 }]
+  };
+  const rows = branchNeeds(branch, {}, now);
+  const sut = rows.find((r) => r.name === "Süt");
+  assert.ok(sut && sut.orderQty > 0 && sut.orderQty % 12 === 0, "koli katı");
+  assert.strictEqual(sut.supplier, "Toptan A");
+  const tuz = rows.find((r) => r.name === "Tuz");
+  assert.strictEqual(tuz.reason, "min");
+  assert.strictEqual(tuz.orderQty, 7); // min*2 - stok
+  assert.ok(!rows.find((r) => r.name === "Bol"));
+});
+
+test("Birleşik sipariş: şubeler toplanır, para birimi karışmaz, tedarikçiye göre gruplanır", () => {
+  const row = (uid, name, qty, cost, sup, cur = "TRY") => ({ branchUid: uid, branchName: uid, currency: cur, key: "b:1", name, unit: "adet", stock: 0, orderQty: qty, cases: 0, reason: "min", costPrice: cost, supplier: sup });
+  const combined = combineOrders([row("A", "Süt", 5, 10, "Pahalı"), row("B", "Süt", 3, 8, "Ucuz"), row("C", "Süt", 2, 1, "", "SYP")]);
+  assert.strictEqual(combined.length, 2); // TRY ve SYP ayrı
+  const t = combined.find((c) => c.currency === "TRY");
+  assert.strictEqual(t.totalQty, 8);
+  assert.strictEqual(t.supplier, "Ucuz"); // en düşük maliyet
+  assert.strictEqual(t.estCost, 74);
+  assert.strictEqual(t.sources.length, 2);
+  const groups = groupBySupplier(combined);
+  assert.strictEqual(groups[groups.length - 1].supplier, ""); // atanmamış sonda
+  assert.ok(orderText(groups[0]).includes("Süt: 8"));
+  assert.ok(orderText(groups[0]).includes("A: 5"));
+});
+
+test("Birleşik sipariş: CSV kaçışı ve son alımlar", () => {
+  const csv = ordersCsv([{ name: 'Süt "Tam"; yağlı', unit: "adet", totalQty: 3, supplier: "X", sources: [{ branchName: "A", orderQty: 3 }], estCost: 30, currency: "TRY" }]);
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.ok(csv.includes('"Süt ""Tam""; yağlı"'));
+  const now = Date.parse("2026-12-01T00:00:00Z");
+  const b = { uid: "A", branchName: "A", suppliers: [{ id: "s", name: "Toptan" }], supplierTransactions: [
+    { type: "debt", supplierId: "s", amount: 100, timestamp: "2026-11-25T00:00:00Z" },
+    { type: "payment", supplierId: "s", amount: 50, timestamp: "2026-11-26T00:00:00Z" },
+    { type: "debt", supplierId: "s", amount: 70, timestamp: "2026-09-01T00:00:00Z" }] };
+  const p = recentPurchases([b], 30, now);
+  assert.strictEqual(p.length, 1);
+  assert.strictEqual(p[0].supplier, "Toptan");
+});
+
+test("Raporlar: dönem aralığı ve şube satış raporu", () => {
+  const now = new Date(2026, 11, 10, 15, 0, 0).getTime(); // 10 Aralık 2026 15:00 (yerel)
+  const at = (d, h) => new Date(2026, 11, d, h, 0, 0).toISOString();
+  assert.ok(periodRange("today", now).from === new Date(2026, 11, 10).getTime());
+  assert.ok(periodRange("7d", now).from === new Date(2026, 11, 4).getTime());
+  assert.ok(periodRange("month", now).from === new Date(2026, 11, 1).getTime());
+  const b = {
+    uid: "A", branchName: "Merkez", currency: "TRY",
+    sales: [
+      { timestamp: at(10, 9), total: 100, profit: 30, staffName: "Ali", items: [{ name: "Süt", qty: 2, price: 50 }] },
+      { timestamp: at(8, 9), total: 50, profit: 10, staffName: "Ali", items: [{ name: "Süt", qty: 1, price: 50 }] },
+      { timestamp: at(1, 9), total: 999, staffName: "Ali", items: [] } // 7 gün dışı
+    ],
+    expenses: [{ timestamp: at(9, 9), amount: 20 }, { timestamp: at(2, 9), amount: 500 }],
+    supplierTransactions: [{ type: "debt", timestamp: at(9, 9), amount: 40 }, { type: "payment", timestamp: at(9, 9), amount: 15 }],
+    auditLog: [{ timestamp: at(10, 10), actor: "Ali (Kasiyer)", action: "Ürün eklendi", details: "Un" }, { timestamp: at(2, 10), actor: "Veli", action: "Eski", details: "" }]
+  };
+  const r = branchSalesReport(b, periodRange("7d", now));
+  assert.strictEqual(r.count, 2);
+  assert.strictEqual(r.total, 150);
+  assert.strictEqual(r.profit, 40);
+  assert.strictEqual(r.avgBasket, 75);
+  assert.strictEqual(r.expenses, 20);
+  assert.strictEqual(r.purchases, 40);
+  assert.strictEqual(r.topProducts[0].name, "Süt");
+  assert.strictEqual(r.topProducts[0].qty, 3);
+  const staff = staffActivity([b], periodRange("7d", now));
+  assert.strictEqual(staff.find((x) => x.staff === "Ali").salesCount, 2);
+  assert.strictEqual(staff.find((x) => x.staff === "Ali (Kasiyer)").actions, 1);
+  assert.ok(!staff.find((x) => x.staff === "Veli"));
+});
+
+test("Raporlar: para birimi karışmaz, akış filtreleri ve CSV", () => {
+  const now = new Date(2026, 11, 10, 15, 0, 0).getTime();
+  const at = (d) => new Date(2026, 11, d, 9, 0, 0).toISOString();
+  const A = { uid: "A", branchName: "A", currency: "TRY", sales: [{ timestamp: at(10), total: 100, items: [] }], auditLog: [{ timestamp: at(10), actor: "Ali", action: "Transfer", details: "Süt" }] };
+  const B = { uid: "B", branchName: "B", currency: "SYP", sales: [{ timestamp: at(10), total: 5000, items: [] }], auditLog: [{ timestamp: at(9), actor: "Veli", action: "Satış iptal", details: "" }] };
+  const range = periodRange("7d", now);
+  const rep = chainSalesReport([A, B], range);
+  assert.strictEqual(rep.totals.total.TRY, 100);
+  assert.strictEqual(rep.totals.total.SYP, 5000);
+  const all = activityFeed([A, B], { range });
+  assert.strictEqual(all.length, 2);
+  assert.strictEqual(all[0].branch, "A"); // en yeni önce
+  assert.strictEqual(activityFeed([A, B], { range, actor: "vel" }).length, 1);
+  assert.strictEqual(activityFeed([A, B], { range, text: "süt" }).length, 1);
+  assert.ok(feedCsv(all).startsWith("\uFEFF"));
+  const csv = salesCsv(rep.rows, false);
+  assert.ok(csv.includes("Merkez") === false && csv.split("\r\n").length === 3);
+});
+
+test("Yetki: rol varsayılanları (eski davranış korunur)", () => {
+  assert.strictEqual(blockedFor(null).restricted, false); // sahip
+  assert.strictEqual(blockedFor({ role: "manager" }).restricted, false); // kısıtsız müdür
+  const c = blockedFor({ role: "cashier" });
+  assert.strictEqual(c.restricted, true);
+  assert.ok(c.hideTotals && c.hideStaffReport);
+  ["tab-products", "tab-scan", "tab-orders", "tab-pricechanges", "tab-settings", "tab-branches", "tab-suppliers", "tab-expenses", "tab-incoming-orders"].forEach((tab) => assert.ok(c.tabs.includes(tab), tab));
+  assert.ok(!c.tabs.includes("tab-kasa") && !c.tabs.includes("tab-sales") && !c.tabs.includes("tab-veresiye"));
+});
+
+test("Yetki: özel yetki rolün üstüne yazar; rol değişince varsayılana döner", () => {
+  const cashier = { id: "1", name: "Ali", role: "cashier", perms: { products: true, totals: true } };
+  const eff = effectivePerms(cashier);
+  assert.strictEqual(eff.products, true);
+  assert.strictEqual(eff.settings, false);
+  assert.ok(!blockedFor(cashier).tabs.includes("tab-products"));
+  assert.strictEqual(blockedFor(cashier).hideTotals, false);
+  const mgr = { role: "manager", perms: { settings: false } };
+  assert.ok(blockedFor(mgr).tabs.includes("tab-settings"));
+  assert.deepStrictEqual(normalizePerms({ products: false, bogus: true, scan: "x" }, "manager"), { products: false });
+  assert.deepStrictEqual(normalizePerms({ products: false }, "cashier"), {}); // varsayılanla aynı → silinir
+});
+
+test("Yetki: liste işlemleri girdiyi değiştirmez, doğrular", () => {
+  const list = [{ id: "1", name: "Ali", pinHash: "h", role: "cashier" }];
+  const snap = JSON.stringify(list);
+  assert.strictEqual(addStaffToList(list, { id: "2", name: " ali ", pinHash: "h", role: "cashier" }).error, "duplicate");
+  assert.strictEqual(addStaffToList(list, { id: "2", name: "", pinHash: "h", role: "cashier" }).error, "name");
+  assert.strictEqual(addStaffToList(list, { id: "2", name: "Veli", pinHash: "", role: "cashier" }).error, "pin");
+  assert.strictEqual(addStaffToList(list, { id: "2", name: "Veli", pinHash: "h", role: "admin" }).error, "role");
+  const added = addStaffToList(list, { id: "2", name: "Veli", pinHash: "h", role: "manager" });
+  assert.strictEqual(added.list.length, 2);
+  const withPerm = setStaffPerm(list, "1", "products", true);
+  assert.deepStrictEqual(withPerm.list[0].perms, { products: true });
+  assert.strictEqual(setStaffPerm(withPerm.list, "1", "products", null).list[0].perms, undefined);
+  assert.strictEqual(setStaffPerm(list, "1", "hack", true).error, "key");
+  const promoted = setStaffRole(withPerm.list, "1", "manager");
+  assert.strictEqual(promoted.list[0].role, "manager");
+  assert.strictEqual(promoted.list[0].perms, undefined); // manager varsayılanı zaten true
+  assert.strictEqual(removeStaffFromList(list, "9").error, "missing");
+  assert.strictEqual(removeStaffFromList(list, "1").list.length, 0);
+  assert.strictEqual(JSON.stringify(list), snap);
+});
+
+test("Yetki: son etkinlik günlük ve satışlardan bulunur", () => {
+  const b = {
+    auditLog: [{ timestamp: "2026-12-01T10:00:00Z", actor: "Ali (Kasiyer)", action: "Ürün eklendi" }, { timestamp: "2026-12-03T10:00:00Z", actor: "Veli (Müdür)", action: "x" }],
+    sales: [{ timestamp: "2026-12-02T10:00:00Z", staffId: "1", staffName: "Ali", total: 1 }]
+  };
+  const a = lastActivity(b, { id: "1", name: "Ali" });
+  assert.strictEqual(a.timestamp, "2026-12-02T10:00:00Z");
+  assert.strictEqual(lastActivity(b, { id: "9", name: "Yok" }), null);
+});
+
+test("Çalışan hesabı: e-posta önerisi, şifre kuralı, rastgele şifre", () => {
+  assert.strictEqual(suggestStaffEmail("Çağrı Şen", "ab12"), "cagrisen.ab12@calisan.bakkal.app");
+  assert.ok(isValidEmail(suggestStaffEmail("Ali")));
+  assert.ok(!isValidEmail("a@b") && !isValidEmail("a b@c.com") && !isValidEmail(""));
+  assert.ok(isStrongEnough("abcd1234") && !isStrongEnough("abcdefgh") && !isStrongEnough("12345678") && !isStrongEnough("ab1"));
+  for (let i = 0; i < 50; i++) assert.ok(isStrongEnough(generatePassword()), "üretilen şifre uygun");
+  const weak = generatePassword(10, (n) => new Uint32Array(n).fill(0)); // hep aynı karakter → düzeltilir
+  assert.ok(isStrongEnough(weak));
+});
+
+test("Çalışan hesabı: staffAccess belgesi kurallardaki alanlarla birebir", () => {
+  const allowed = ["businessId", "staffId", "name", "role", "perms", "disabled", "createdAt"];
+  const d = buildAccessDoc({ businessId: "B1", staff: { id: "s1", name: "Ali", role: "cashier", perms: { expenses: true }, pinHash: "SECRET", authUid: "u" }, now: "2026-12-05T00:00:00Z" });
+  Object.keys(d).forEach((k) => assert.ok(allowed.includes(k), k));
+  assert.strictEqual(d.role, "cashier");
+  assert.strictEqual(d.disabled, false);
+  assert.deepStrictEqual(d.perms, { expenses: true });
+  assert.ok(!JSON.stringify(d).includes("SECRET"));
+  assert.strictEqual(buildAccessDoc({ businessId: "B", staff: { id: "x", name: "M", role: "bogus" } }).role, "cashier");
+  assert.strictEqual("perms" in buildAccessDoc({ businessId: "B", staff: { id: "x", name: "M", role: "manager" } }), false);
+  assert.strictEqual(hasLogin({ authUid: "u" }), true);
+  assert.strictEqual(hasLogin({}), false);
+});
+
+test("Kurallar: save() her alanı çalışan kurallarında tanımlı (kasiyer kaydı reddedilmesin)", async () => {
+  const fs = await import("fs");
+  const rules = fs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
+  const m = core.match(/state\.docRef\.set\(\{([^}]*)\}, \{ merge: true \}\)/);
+  assert.ok(m, "save() alan listesi bulunamadı");
+  const keys = m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean);
+  assert.ok(keys.length > 15);
+  keys.filter((k) => k !== "staffMembers").forEach((k) => assert.ok(rules.includes(`'${k}'`), `firestore.rules çalışan listesinde yok: ${k}`));
+  ["ownerPin", "staffMembers", "accountDisabled", "chainOwnerUid"].forEach((k) => {
+    const staffBlock = rules.slice(rules.indexOf("function staffFieldsOk"), rules.indexOf("function bizOwner"));
+    assert.ok(!staffBlock.includes(`'${k}'`), `çalışan listesinde OLMAMALI: ${k}`);
+  });
+});
+
 console.log("\n⏱️ async testler");
 for (const { name, fn } of asyncQueue) {
   try {
@@ -1026,5 +1495,22 @@ for (const { name, fn } of asyncQueue) {
     failed++;
   }
 }
+test("YZTTS: iş kolundan kategori", () => {
+  assert.equal(categoryFromBusiness("bakkal"), "gida");
+  assert.equal(categoryFromBusiness("eczane"), "bakim");
+  assert.equal(categoryFromBusiness("diger"), "evyasam");
+  assert.equal(resolveCategory("auto", "kirtasiye"), "kirtasiye");
+  assert.equal(resolveCategory("giyim", "kirtasiye"), "giyim");
+});
+test("YZTTS: filtre ve skor", () => {
+  const ok = evaluateCandidate({ cost: 250, price: 1500, reviews: 100, growth: 90 }, {});
+  assert.equal(ok.pass, true);
+  assert.equal(ok.totalCost, 360);
+  const bad = evaluateCandidate({ cost: 600, price: 1000, reviews: 5 }, {});
+  assert.deepEqual(bad.reasons, ["cost", "reviews", "margin"]);
+  const r = rankCandidates([{ name: "b", cost: 600, price: 9999, reviews: 100 }, { name: "a", cost: 100, price: 800, reviews: 50 }], {});
+  assert.equal(r[0].c.name, "a");
+});
+
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
 process.exit(failed > 0 ? 1 : 0);
