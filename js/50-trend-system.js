@@ -216,7 +216,15 @@ export async function runScan(auto) {
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify({ businessId: state.currentUser.uid, categoryLabel: label, filters: normalizeFilters(state.trendFilters), known })
     });
-    if (!r.ok) throw new Error("scan_" + r.status);
+    if (!r.ok) {
+      let body = "";
+      try {
+        body = JSON.stringify(await r.json());
+      } catch {
+        body = "";
+      }
+      throw new Error("scan_" + r.status + " " + body);
+    }
     const data = await r.json();
     const have = new Set((state.trendCandidates || []).filter((c) => c.category === resolved).map((c) => String(c.name).trim().toLowerCase()));
     const fresh = (data.candidates || [])
