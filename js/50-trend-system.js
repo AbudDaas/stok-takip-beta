@@ -195,7 +195,8 @@ let scanning = false;
 
 /** Worker'dan aday tarar, listeye ekler. auto=true ise sessiz (kurulum yoksa uyarı vermez). */
 export async function runScan(auto) {
-  const base = typeof trendConfig !== "undefined" ? trendConfig.workerUrl : "";
+  let base = typeof trendConfig !== "undefined" ? String(trendConfig.workerUrl || "").trim() : "";
+  if (base && !/^https?:\/\//i.test(base)) base = "https://" + base;
   if (!base) {
     if (!auto) showToast(t("trendScanNeedSetup"), "error");
     return;
