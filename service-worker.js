@@ -1,5 +1,5 @@
 // Sürüm: çekirdek dosyalar değiştiğinde bu numarayı artır (eski önbellek otomatik silinir).
-const VERSION = "v32";
+const VERSION = "v33";
 const CACHE_NAME = "bakkal-stok-" + VERSION;
 const SHARED_PHOTO_CACHE = "shared-photo-cache";
 
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./css/style.css",
+  "./css/theme.css",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

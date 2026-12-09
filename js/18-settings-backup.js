@@ -479,8 +479,14 @@ export function applyBrandColor(color) {
       styleTag.id = "brandColorOverride";
       document.head.appendChild(styleTag);
     }
+    // Varsayılan renkler (eski lacivert dahil) için tema dosyasındaki yeşil görünüm kullanılır.
+    const c = String(color || "").trim().toUpperCase();
+    if (!c || c === "#1F3864" || c === "#25573C") {
+      styleTag.textContent = "";
+      return;
+    }
     const lightVariant = lightenHexColor(color, 25);
-    styleTag.textContent = `:root, :root[data-theme="dark"] { --navy: ${color} !important; --navy-light: ${lightVariant} !important; }`;
+    styleTag.textContent = `:root, :root[data-theme="dark"] { --navy: ${color} !important; --navy-light: ${lightVariant} !important; --bar: ${color} !important; --bar-2: ${color} !important; } :root[data-theme="dark"] .btn-primary { color: #fff; }`;
   }
 
 export function handleLogoUpload(file) {
@@ -542,13 +548,13 @@ export function resetBrandIdentity() {
 
     state.businessName = "";
     state.businessLogo = "";
-    state.brandColor = "#1F3864";
-    applyBrandColor("#1F3864");
+    state.brandColor = "#25573C";
+    applyBrandColor("#25573C");
 
     const targetRef = state.originalDocRef || state.docRef;
     if (targetRef) {
       targetRef
-        .set({ businessName: "", businessLogo: "", brandColor: "#1F3864" }, { merge: true })
+        .set({ businessName: "", businessLogo: "", brandColor: "#25573C" }, { merge: true })
         .catch((e) => console.error("Marka kimliği sıfırlanamadı", e));
     }
     renderBrandIdentitySettings();
@@ -577,7 +583,7 @@ export function renderBrandIdentitySettings() {
     const nameInput = document.getElementById("businessNameInput");
     if (!nameInput) return;
     nameInput.value = state.businessName || "";
-    document.getElementById("brandColorInput").value = state.brandColor || "#1F3864";
+    document.getElementById("brandColorInput").value = state.brandColor || "#25573C";
     const preview = document.getElementById("businessLogoPreview");
     const placeholder = document.getElementById("businessLogoPlaceholder");
     if (state.businessLogo) {
@@ -588,7 +594,7 @@ export function renderBrandIdentitySettings() {
       preview.style.display = "none";
       placeholder.style.display = "flex";
     }
-    applyBrandColor(state.brandColor || "#1F3864");
+    applyBrandColor(state.brandColor || "#25573C");
   }
 
 export function initSettings() {

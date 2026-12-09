@@ -301,7 +301,7 @@ export function attachFirestoreListener() {
           state.creditControl = data.creditControl || { enabled: false, limit: 0, dueDays: 0, mode: "block" };
           state.lastBulkPrice = data.lastBulkPrice || null;
           state.businessLogo = data.businessLogo || "";
-          state.brandColor = data.brandColor || "#1F3864";
+          state.brandColor = data.brandColor || "#25573C";
           state.incomingOrders = data.incomingOrders || [];
           state.blockedPhones = data.blockedPhones || [];
           state.blockedIPs = data.blockedIPs || [];

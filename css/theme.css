@@ -1,0 +1,182 @@
+/*
+ * Görünüm katmanı: "Fıstık" teması. style.css'ten SONRA yüklenir; yalnızca renk, yazı,
+ * yuvarlaklık ve gölgeleri değiştirir, yerleşime/işleve dokunmaz.
+ * Geri almak için index.html'den bu dosyanın <link> satırını silmek yeterlidir.
+ *
+ * Fikir: bakkal rafı. Antep fıstığı yeşili ana renk, safran sarısı yalnızca "şu an burada
+ * olduğun yer" işareti (sekme, odak halkası, öne çıkan etiket). Kırmızı sadece tehlike/biten stok.
+ * Tek akılda kalan öğe: özet kutuları raf fiyat etiketi gibi (renkli kenar + delik).
+ * Yazı tipi: sistem yazıları (çevrimdışı çalışır, Arapça için bağlantı gerekmez); rakamlar sabit genişlikli.
+ */
+
+:root{
+  --navy:#25573C;          /* fıstık koyu: üst çubuk, ana düğme, vurgu metni */
+  --navy-light:#3F7D5A;
+  --bg:#EFF3EC;
+  --surface:#FFFFFF;
+  --border:#D9E2D6;
+  --text-primary:#16221A;
+  --text-secondary:#4F6056;
+  --text-muted:#82908A;
+  --red:#B8321C;           /* pul biber */
+  --red-bg:#F8DDD6;
+  --red-text:#86230F;
+  --amber:#B97E0A;         /* safran */
+  --amber-bg:#FBEFC8;
+  --amber-text:#6F4B03;
+  --green:#2F7D4F;
+  --green-bg:#D9EEDF;
+  --green-text:#1B5535;
+  --saffron:#F0B923;
+  --radius:12px;
+  --bar:#25573C;           /* üst çubuk */
+  --bar-2:#1E4A32;         /* yan menü */
+  --shadow-1:0 1px 2px rgba(22,34,26,.06), 0 2px 8px rgba(22,34,26,.05);
+  --shadow-2:0 8px 28px rgba(22,34,26,.16);
+  --ring:0 0 0 3px rgba(240,185,35,.55);
+}
+
+:root[data-theme="dark"]{
+  --navy:#5FB487;
+  --navy-light:#7CC9A0;
+  --bg:#0E1510;
+  --surface:#16201A;
+  --border:#263528;
+  --text-primary:#E7EFE9;
+  --text-secondary:#A7B7AC;
+  --text-muted:#74857A;
+  --red:#EE7B63;
+  --red-bg:#3A1E18;
+  --red-text:#FFA593;
+  --amber:#E4B44B;
+  --amber-bg:#3A2F14;
+  --amber-text:#F3CF7E;
+  --green:#5FB487;
+  --green-bg:#173324;
+  --green-text:#8FDDB0;
+  --bar:#143023;
+  --bar-2:#102619;
+  --shadow-1:0 1px 2px rgba(0,0,0,.4);
+  --shadow-2:0 8px 28px rgba(0,0,0,.55);
+}
+
+body{
+  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans","Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+  line-height:1.4;
+}
+
+/* ---------- Üst çubuk ve yan menü ---------- */
+.topbar{
+  background:var(--bar);
+  box-shadow:0 2px 10px rgba(22,34,26,.22);
+  border-bottom:3px solid var(--saffron);
+}
+.topbar-title{font-size:18px;font-weight:700;letter-spacing:-.01em;}
+.owner-sidebar{background:var(--bar-2);}
+.owner-nav-btn{border-radius:10px;}
+.owner-nav-btn.active{background:rgba(255,255,255,.16);box-shadow:inset 3px 0 0 var(--saffron);}
+html[dir="rtl"] .owner-nav-btn.active{box-shadow:inset -3px 0 0 var(--saffron);}
+.owner-topbar{box-shadow:var(--shadow-1);}
+
+/* ---------- Alt menü: seçili sekme yeşil hap + safran nokta ---------- */
+.bottom-nav{
+  border-top:none;
+  box-shadow:0 -4px 18px rgba(22,34,26,.10);
+}
+.nav-btn{font-weight:600;transition:color .15s;}
+.nav-btn i{
+  width:46px;height:28px;display:flex;align-items:center;justify-content:center;
+  border-radius:14px;transition:background-color .18s;
+}
+.nav-btn.active{color:var(--navy);}
+.nav-btn.active i{background:var(--green-bg);}
+:root[data-theme="dark"] .nav-btn.active i{background:#1D3A2A;}
+
+/* ---------- Kartlar ---------- */
+.card{border-radius:16px;box-shadow:var(--shadow-1);padding:16px 18px;}
+.card-title{font-size:16px;font-weight:700;letter-spacing:-.01em;}
+.card-subtitle{line-height:1.5;}
+
+/* ---------- Özet kutuları: raf fiyat etiketi ---------- */
+.stat-card{
+  position:relative;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-inline-start:6px solid var(--saffron);
+  border-radius:6px 14px 14px 6px;
+  padding:12px 14px 12px 16px;
+  box-shadow:var(--shadow-1);
+}
+html[dir="rtl"] .stat-card{border-radius:14px 6px 6px 14px;padding:12px 16px 12px 14px;}
+.stat-card::before{            /* etiketin asma deliği */
+  content:"";position:absolute;inset-block-start:10px;inset-inline-start:-4px;
+  width:6px;height:6px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);
+}
+.stat-label{font-weight:600;}
+.stat-value{font-size:24px;font-weight:800;letter-spacing:-.02em;}
+.stat-danger{border-inline-start-color:var(--red);}
+
+/* ---------- Düğmeler ve alanlar ---------- */
+.btn{
+  min-height:44px;height:auto;border-radius:12px;padding:0 16px;
+  border-color:var(--border);
+  transition:background-color .15s, box-shadow .15s, transform .08s;
+}
+.btn:hover{background:color-mix(in srgb, var(--surface) 90%, var(--navy));}
+.btn-primary{
+  background:var(--navy);border-color:var(--navy);color:#fff;
+  box-shadow:0 2px 0 rgba(0,0,0,.18);
+}
+.btn-primary:hover{background:var(--navy-light);border-color:var(--navy-light);}
+:root[data-theme="dark"] .btn-primary{color:#07140D;}
+.btn-danger{border-color:var(--red);}
+.btn-sm{min-height:34px;border-radius:10px;}
+
+input[type=text],input[type=number],input[type=email],input[type=password],input[type=tel],input[type=search],input:not([type]),select,textarea{
+  border-radius:12px;min-height:44px;height:auto;border-color:var(--border);
+  background-color:var(--surface);
+}
+textarea{border-radius:12px;}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy);box-shadow:var(--ring);}
+.search-input{min-height:36px;border-radius:999px;}
+
+/* Odak: klavye ve sesli kontrol için görünür halka */
+:where(button,a,[role="button"],.product-row,.nav-btn):focus-visible{outline:none;box-shadow:var(--ring);}
+
+/* ---------- Liste satırları, durum etiketleri ---------- */
+.product-row{border-radius:14px;box-shadow:var(--shadow-1);padding:12px 14px;transition:border-color .15s, transform .08s;}
+.product-row:hover{border-color:var(--navy-light);}
+.product-row:active{transform:scale(.995);}
+.product-name{font-size:15px;font-weight:650;}
+.status-badge,.status-pill{border-radius:999px;font-weight:700;}
+
+/* ---------- Pencereler, bildirimler ---------- */
+.modal-overlay{background:rgba(14,24,17,.55);backdrop-filter:blur(2px);}
+.modal{border-radius:22px 22px 0 0;box-shadow:var(--shadow-2);}
+.modal-title{font-size:17px;}
+.toast{border-radius:14px;box-shadow:var(--shadow-2);}
+
+/* ---------- Giriş ekranı ---------- */
+.auth-screen{background:linear-gradient(165deg,var(--bar-2) 0%,var(--bar) 38%,var(--bg) 38%,var(--bg) 100%);}
+.auth-box{border-radius:22px;box-shadow:var(--shadow-2);border-top:4px solid var(--saffron);}
+.auth-logo{font-size:20px;letter-spacing:-.01em;}
+
+/* ---------- YZTTS: skor göstergeleri ---------- */
+.trend-badge{
+  background:var(--green-bg);color:var(--green-text);
+  font-weight:700;border-radius:999px;padding:3px 10px;
+}
+.owner-staff-row{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:10px 14px;margin-bottom:8px;box-shadow:var(--shadow-1);
+}
+.owner-staff-row small{display:block;color:var(--text-secondary);margin-top:4px;line-height:1.45;}
+.owner-staff-row a,#trendSourceList a,#trendSignals a{color:var(--navy);font-weight:600;text-underline-offset:2px;}
+.owner-section-title{font-size:15px;font-weight:700;letter-spacing:-.01em;}
+
+/* ---------- Hareket tercihi ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none !important;animation:none !important;}
+}
