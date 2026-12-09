@@ -312,6 +312,7 @@ export function attachFirestoreListener() {
           state.trendCategory = data.trendCategory || "auto";
           state.trendFilters = data.trendFilters || {};
           state.trendCandidates = data.trendCandidates || [];
+          state.trendLastScan = data.trendLastScan || {};
           state.businessCategory = data.businessCategory || "";
 
           // ---- Çakışma tespiti ----
@@ -510,14 +511,14 @@ export function save() {
     if (state.cloudEnabled) {
       if (!state.docRef) return;
       state.suppressNextSnapshot = true;
-      state.docRef.set({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, _rev: state._rev }, { merge: true }).catch((e) => {
+      state.docRef.set({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, _rev: state._rev }, { merge: true }).catch((e) => {
         console.error("Bulut kaydetme hatası", e);
         setSyncStatus("error");
         registerBackgroundSync();
       });
     } else {
       try {
-        localStorage.setItem(state.STORAGE_KEY, JSON.stringify({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, _rev: state._rev }));
+        localStorage.setItem(state.STORAGE_KEY, JSON.stringify({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, _rev: state._rev }));
       } catch (e) {
         console.error("Yerel kaydetme hatası", e);
       }

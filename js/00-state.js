@@ -63,6 +63,7 @@ state.orderTemplates = [];
 state.trendCategory = "auto";
 state.trendFilters = {};
 state.trendCandidates = [];
+state.trendLastScan = {};
 state.businessCategory = "";
 state.pendingTemplateItems = [];
 state.pendingProductImage = "";

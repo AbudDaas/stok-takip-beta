@@ -1610,6 +1610,9 @@
         <p class="card-title" data-i18n="trendTitle">🔮 Yapay Zeka Destekli Trend Ürün Tahmin Sistemi (YZTTS)</p>
         <p class="card-subtitle" data-i18n="trendNote">Kategoriyi seç; sistem sadece o kategoride aday ürünleri senin filtrelerinle puanlar. Otomatik: hesap açılırken seçilen iş kolundan gelir. Web taraması bu sürümde yok; aday verisini Trendyol'dan elle girersin. Skor tahmindir, satış garantisi değildir.</p>
         <div class="form-row"><label class="field-label" data-i18n="trendCategoryLabel">Kategori</label><select id="trendCategory"></select></div>
+        <button id="trendScanBtn" type="button" class="btn btn-primary btn-block" data-i18n="trendScanBtn">Şimdi tara</button>
+        <p id="trendLastScan" class="card-subtitle"></p>
+        <p id="trendSourceList" class="card-subtitle"></p>
       </div>
       <div class="card owner-card"><p class="owner-section-title" data-i18n="trendSignalsTitle">Doğrulanmış trend sinyalleri</p><div id="trendSignals"></div></div>
       <div class="card owner-card">
@@ -2255,6 +2258,7 @@
   <script src="js/admin-config.js"></script>
   <script src="js/push-config.js"></script>
   <script src="js/chain-config.js"></script>
+  <script src="js/trend-config.js"></script>
 
   <script src="js/i18n.js"></script>
   <script type="module" src="js/main.js"></script>

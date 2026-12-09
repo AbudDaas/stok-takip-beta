@@ -1512,5 +1512,22 @@ test("YZTTS: filtre ve skor", () => {
   assert.equal(r[0].c.name, "a");
 });
 
+test("YZTTS: bilinmeyen yorum sayısı elemez, doğrulama ister", () => {
+  const e = evaluateCandidate({ cost: 200, price: 1200, reviews: null }, {});
+  assert.equal(e.pass, true);
+  assert.equal(e.needsVerify, true);
+  assert.equal(evaluateCandidate({ cost: 200, price: 1200, reviews: 100 }, {}).needsVerify, false);
+});
+test("YZTTS Worker: model çıktısı güvenle ayıklanır", async () => {
+  const { parseCandidates } = await import("../trend-worker/worker.js");
+  const txt = 'önce metin {"candidates":[{"name":"Mini Nemlendirici","costEstimateTL":"250","priceEstimateTL":1200,"reviewsEstimate":null,"ruleScore0to100":140,"ruleFlags":["k1"]},{"name":""}]} son';
+  const r = parseCandidates(txt);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].cost, 250);
+  assert.equal(r[0].reviews, null);
+  assert.equal(r[0].aiScore, 100);
+  assert.deepEqual(parseCandidates("json yok"), []);
+});
+
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
 process.exit(failed > 0 ? 1 : 0);
