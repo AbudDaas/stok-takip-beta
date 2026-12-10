@@ -486,7 +486,7 @@ export function applyBrandColor(color) {
       return;
     }
     const lightVariant = lightenHexColor(color, 25);
-    styleTag.textContent = `:root, :root[data-theme="dark"] { --navy: ${color} !important; --navy-light: ${lightVariant} !important; --bar: ${color} !important; --bar-2: ${color} !important; } :root[data-theme="dark"] .btn-primary { color: #fff; }`;
+    styleTag.textContent = `:root, :root[data-theme="dark"], body[data-biz], body[data-role] { --navy: ${color} !important; --navy-light: ${lightVariant} !important; --bar: ${color} !important; --bar-2: ${color} !important; } :root[data-theme="dark"] .btn-primary { color: #fff; }`;
   }
 
 export function handleLogoUpload(file) {

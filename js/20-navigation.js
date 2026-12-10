@@ -18,10 +18,12 @@ import { renderReminders } from './10-reminders.js';
 import { renderBreadStatus, renderPriceChanges } from './11-bread-orders.js';
 import { loadBranches, renderCatalogList } from './13-branches-chain.js';
 import { renderAiPanel } from './17-ai-panel.js';
+import { renderHome } from './51-home-dashboard.js';
 import { renderCurrencySettings } from './27-currency.js';
 import { loadAutoBackups, renderBrandIdentitySettings, renderDataSize, renderDeliverySettings, renderLoyaltySettings, renderPublicCatalogSettings, renderScaleBarcodeSettings } from './18-settings-backup.js';
 
 export function renderAll() {
+    renderHome();
     const searchEl = document.getElementById("searchBox");
     const search = (searchEl ? searchEl.value : "").toLowerCase().trim();
     const list = document.getElementById("productList");

@@ -25,6 +25,7 @@ import { clearPinFailures, hashPin, isHashedPin, lockDelayFor, lockRemainingMs, 
 import { DOC_LIMIT_BYTES, estimateDocBytes, sizeLevel, validateBackup } from "../js/43-data-guard.js";
 import { applyTransfer, buildTransferRecord, checkTransfer, normalizeQty, productKey } from "../js/44-branch-transfer.js";
 import { branchNeeds, combineOrders, groupBySupplier, orderText, ordersCsv, recentPurchases } from "../js/45-combined-orders.js";
+import { buildHome, bizKey, roleKey } from "../js/51-home-dashboard.js";
 import { categoryFromBusiness, evaluateCandidate, rankCandidates, resolveCategory } from "../js/50-trend-system.js";
 import { activityFeed, branchSalesReport, chainSalesReport, feedCsv, periodRange, salesCsv, staffActivity } from "../js/46-chain-reports.js";
 import { addStaffToList, blockedFor, effectivePerms, lastActivity, normalizePerms, removeStaffFromList, setStaffPerm, setStaffRole } from "../js/47-staff-permissions.js";
@@ -1527,6 +1528,48 @@ test("YZTTS Worker: model çıktısı güvenle ayıklanır", async () => {
   assert.equal(r[0].reviews, null);
   assert.equal(r[0].aiScore, 100);
   assert.deepEqual(parseCandidates("json yok"), []);
+});
+
+test("Özet: iş kolu ve rol anahtarları", () => {
+  assert.equal(bizKey("kasap"), "kasap");
+  assert.equal(bizKey("bilinmeyen"), "bakkal");
+  assert.equal(roleKey({ isAdmin: true, isPatronShell: false, staff: null }), "admin");
+  assert.equal(roleKey({ isAdmin: false, isPatronShell: true, staff: null }), "patron");
+  assert.equal(roleKey({ isAdmin: false, isPatronShell: false, staff: { role: "manager" } }), "manager");
+  assert.equal(roleKey({ isAdmin: false, isPatronShell: false, staff: { role: "cashier" } }), "cashier");
+  assert.equal(roleKey({ isAdmin: false, isPatronShell: false, staff: null }), "owner");
+});
+test("Özet: kasa, alacak, borç, öneri ve son hareketler", () => {
+  const now = new Date().toISOString();
+  const old = "2020-01-01T10:00:00.000Z";
+  const h = buildHome(
+    {
+      currency: "TRY",
+      sales: [
+        { timestamp: now, total: 100, paymentType: "nakit", items: [{}, {}] },
+        { timestamp: now, total: 50, paymentType: "veresiye", customerName: "Ali", items: [{}] },
+        { timestamp: old, total: 999, paymentType: "nakit", items: [] }
+      ],
+      payments: [{ timestamp: now, amount: 20, customerName: "Ali" }],
+      products: [{ id: "a" }, { id: "b" }, { id: "c" }],
+      customers: [{ id: "c1" }, { id: "c2" }],
+      suppliers: [{ id: "s1" }]
+    },
+    {
+      debtOf: (id) => (id === "c1" ? 30 : 0),
+      balanceOf: () => 75,
+      statusOf: (p) => (p.id === "a" ? "tukendi" : p.id === "b" ? "kritik" : "yeterli"),
+      isToday: (iso) => iso === now
+    }
+  );
+  assert.equal(h.cash.TRY, 100);
+  assert.equal(h.todayCount, 2);
+  assert.equal(h.receivable, 30);
+  assert.equal(h.receivableCount, 1);
+  assert.equal(h.payable, 75);
+  assert.deepEqual(h.tip, { kind: "out", n: 1 });
+  assert.equal(h.recent.length, 4);
+  assert.equal(h.recent[h.recent.length - 1].amount, 999);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

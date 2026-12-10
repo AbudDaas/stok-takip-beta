@@ -1,5 +1,5 @@
 // Sürüm: çekirdek dosyalar değiştiğinde bu numarayı artır (eski önbellek otomatik silinir).
-const VERSION = "v33";
+const VERSION = "v34";
 const CACHE_NAME = "bakkal-stok-" + VERSION;
 const SHARED_PHOTO_CACHE = "shared-photo-cache";
 
@@ -70,6 +70,7 @@ const CORE_ASSETS = [
   "./js/48-owner-staff.js",
   "./js/49-staff-accounts.js",
   "./js/50-trend-system.js",
+  "./js/51-home-dashboard.js",
   "./js/i18n.js",
   "./js/firebase-config.js",
   "./js/bulk-scan-config.js",

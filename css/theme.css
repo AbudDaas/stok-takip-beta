@@ -180,3 +180,106 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy);bo
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none !important;animation:none !important;}
 }
+
+/* =====================================================================
+   ÖZET ANA EKRANI
+   ===================================================================== */
+.home{max-width:560px;margin:0 auto;}
+.home-head{display:flex;align-items:flex-end;justify-content:space-between;margin:2px 2px 14px;}
+.home-hello{margin:0;color:var(--text-secondary);font-size:15px;}
+.home-title{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;}
+
+.home-hero{
+  position:relative;background:var(--surface);border:2px solid var(--navy);border-radius:20px;
+  padding:16px 18px 16px;margin-bottom:14px;box-shadow:var(--shadow-1);overflow:hidden;
+}
+.home-hero::after{            /* arka plana sönük etiket deseni */
+  content:"";position:absolute;inset-block:0;inset-inline-end:0;width:34%;
+  background:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--saffron) 14%,transparent) 9px 11px);
+  pointer-events:none;
+}
+.home-hero-label{margin:0 0 4px;font-size:13px;font-weight:700;color:var(--text-secondary);}
+.home-hero-value{margin:0;font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.1;color:var(--text-primary);position:relative;z-index:1;}
+.home-chip{
+  display:inline-flex;margin-top:10px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;
+  background:var(--green-bg);color:var(--green-text);position:relative;z-index:1;
+}
+
+.home-assistant{
+  border-radius:18px;padding:14px 16px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--navy) 22%,var(--border));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--navy) 9%,var(--surface)),color-mix(in srgb,var(--saffron) 12%,var(--surface)));
+}
+.home-assistant-label{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:6px;}
+.home-assistant-text{margin:0 0 12px;font-size:16px;line-height:1.45;font-weight:500;}
+
+.home-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.home-tile{
+  text-align:start;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;
+  background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow-1);
+  transition:transform .08s, border-color .15s;
+}
+.home-tile:hover{border-color:var(--navy-light);}
+.home-tile:active{transform:scale(.98);}
+.home-tile-label{font-size:13px;font-weight:700;color:var(--text-secondary);}
+.home-tile-value{font-size:22px;font-weight:800;letter-spacing:-.02em;}
+.home-tile small{color:var(--text-secondary);font-size:13px;}
+.home-tile.in .home-tile-value{color:var(--green-text);}
+.home-tile.out .home-tile-value{color:var(--red);}
+
+.home-section{margin:0 2px 8px;font-size:15px;font-weight:700;letter-spacing:-.01em;}
+.home-moves{list-style:none;margin:0 0 90px;padding:4px 14px;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-1);}
+.home-move{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.home-move:last-child{border-bottom:none;}
+.home-dot{width:12px;height:12px;border-radius:50%;flex:none;}
+.home-dot.in{background:var(--green);}
+.home-dot.wait{background:var(--saffron);}
+.home-dot.out{background:var(--red);}
+.home-move-main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.home-move-main strong{font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.home-move-main small{color:var(--text-secondary);font-size:13px;}
+.home-move-amt{font-weight:800;font-size:15px;}
+.home-move-amt.in{color:var(--green-text);}
+.home-move-amt.wait{color:var(--amber-text);}
+.home-move-empty{padding:16px 0;color:var(--text-secondary);font-size:14px;}
+
+/* Yapay zekâ kısayol düğmesi: alt menünün üstünde, köşede (içeriği kapatmasın) */
+.ai-fab{
+  position:fixed;inset-inline-end:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:12;
+  width:58px;height:58px;border-radius:50%;border:3px solid var(--surface);cursor:pointer;color:#fff;font-size:22px;
+  background:radial-gradient(circle at 30% 25%,#8BE0B0,var(--navy) 62%,color-mix(in srgb,var(--navy) 70%,#4B3FD0));
+  box-shadow:0 8px 22px color-mix(in srgb,var(--navy) 45%,transparent);
+  display:flex;align-items:center;justify-content:center;transition:transform .12s;
+}
+.ai-fab:active{transform:scale(.94);}
+body.nav-side .ai-fab,body.owner-mode .ai-fab,body[data-role="admin"] .ai-fab{display:none;}
+
+/* =====================================================================
+   İŞ KOLUNA GÖRE RENK (hesap açılırken seçilen tür) — bakkal varsayılan yeşildir
+   ===================================================================== */
+body[data-biz="market"]{--bar:#17607A;--bar-2:#124C61;--navy:#17607A;--navy-light:#2F86A6;--saffron:#F2A33A;}
+body[data-biz="eczane"]{--bar:#0B6E6A;--bar-2:#095653;--navy:#0B6E6A;--navy-light:#26948F;--saffron:#9BD9A8;}
+body[data-biz="kirtasiye"]{--bar:#3F4FA3;--bar-2:#323F83;--navy:#3F4FA3;--navy-light:#5D6DC4;--saffron:#F4C430;}
+body[data-biz="kasap"]{--bar:#8A2A2F;--bar-2:#6E2125;--navy:#8A2A2F;--navy-light:#AE4A4F;--saffron:#E9B872;}
+body[data-biz="manav"]{--bar:#3E8E2F;--bar-2:#2F7023;--navy:#3E8E2F;--navy-light:#5FAE4E;--saffron:#F28C28;}
+body[data-biz="firin"]{--bar:#8A5A2B;--bar-2:#6E4620;--navy:#8A5A2B;--navy-light:#AD7C4A;--saffron:#E9C46A;}
+body[data-biz="diger"]{--bar:#36505C;--bar-2:#2A3F49;--navy:#36505C;--navy-light:#557888;--saffron:#F0B923;}
+/* koyu temada metin rengi olarak da kullanıldığı için açılır, çubuklar koyulaşır */
+:root[data-theme="dark"] body[data-biz]{--navy:color-mix(in srgb,var(--bar) 45%,#fff);--navy-light:color-mix(in srgb,var(--bar) 30%,#fff);--bar:color-mix(in srgb,var(--bar) 55%,#000);--bar-2:color-mix(in srgb,var(--bar-2) 55%,#000);}
+:root[data-theme="dark"] body[data-biz="bakkal"]{--bar:#143023;--bar-2:#102619;--navy:#5FB487;--navy-light:#7CC9A0;}
+
+/* =====================================================================
+   ROLE GÖRE GÖRÜNÜM
+   ===================================================================== */
+/* Admin: ayrı bir renk ailesi, yanlışlıkla işletme hesabıyla karışmasın */
+body[data-role="admin"]{--bar:#2B2D5B;--bar-2:#212348;--navy:#4B4FB5;--navy-light:#6A6ECF;--saffron:#B6A8FF;}
+body[data-role="admin"] .topbar::after{content:"ADMIN";font-size:11px;font-weight:800;letter-spacing:.08em;background:#B6A8FF;color:#1E1F44;border-radius:6px;padding:2px 8px;margin-inline-start:8px;}
+/* Kasiyer: büyük dokunma alanları, sade ekran */
+body[data-role="cashier"] .btn{min-height:52px;font-size:16px;}
+body[data-role="cashier"] .product-row{padding:14px 16px;}
+body[data-role="cashier"] .product-name{font-size:16px;}
+body[data-role="cashier"] .nav-btn{font-size:11px;}
+/* Müdür: bir fark çizgisi, kasiyerden ayırt etmek için */
+body[data-role="manager"] .topbar{border-bottom-color:var(--navy-light);}
+
+/* Özet açıkken eski üst özet kutuları gizlenir (aynı bilgi Özet'te var) */
+#app:has(#tab-home.active) .stats-grid{display:none;}
