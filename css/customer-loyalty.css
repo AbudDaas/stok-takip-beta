@@ -1,0 +1,21 @@
+.customer-loyalty-card{margin:16px 0;overflow:hidden}
+.cloy-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 18px}
+.cloy-stat{min-width:0;padding:13px;border:1px solid var(--border-color,#e8e2d9);border-radius:14px;background:var(--card-bg,#fff)}
+.cloy-stat span{display:block;color:var(--text-muted,#777);font-size:12px;line-height:1.4}
+.cloy-stat strong{display:block;margin-top:7px;font-size:21px;overflow-wrap:anywhere}
+.cloy-list-heading{margin:12px 0}.cloy-list-heading h3{margin:0 0 5px;font-size:18px}
+.cloy-list-heading p{margin:0;color:var(--text-muted,#777);font-size:13px;line-height:1.5}
+.cloy-search{width:100%;margin:10px 0 14px}.cloy-list{display:grid;gap:9px}
+.cloy-customer{display:flex;align-items:center;gap:11px;min-width:0;padding:12px;border:1px solid var(--border-color,#e8e2d9);border-radius:13px;background:var(--card-bg,#fff)}
+.cloy-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:13px;background:var(--brand-color,#a9553a);color:#fff;font-weight:800}
+.cloy-main{display:grid;flex:1;min-width:0;gap:3px}.cloy-main strong{overflow-wrap:anywhere}
+.cloy-main span,.cloy-main small{color:var(--text-muted,#777);font-size:12px;overflow-wrap:anywhere}
+.cloy-side{display:grid;flex:none;justify-items:end;gap:4px}.cloy-side b{font-size:13px}
+.cloy-side span{color:var(--text-muted,#777);font-size:11px}.cloy-qr-btn{min-height:30px;padding:6px 9px!important;font-size:12px!important}
+.cloy-privacy{display:flex;align-items:flex-start;gap:7px;margin:14px 0 0;color:var(--text-muted,#777);font-size:12px}
+.customer-qr-content{padding:22px;text-align:center}.customer-qr-content h3{margin:0 0 5px}
+.customer-qr-content p{color:var(--text-muted,#777);font-size:13px}
+#customerQrCode{display:flex;align-items:center;justify-content:center;min-height:220px;margin:18px auto}
+#customerQrCode img,#customerQrCode canvas{max-width:100%;height:auto!important}
+#customerQrCodeValue{color:var(--text-muted,#777);font-size:11px;overflow-wrap:anywhere}
+@media(max-width:650px){.cloy-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cloy-stat strong{font-size:19px}.cloy-customer{align-items:flex-start;flex-wrap:wrap}.cloy-main{min-width:calc(100% - 60px)}.cloy-side{display:flex;align-items:center;justify-content:space-between;width:100%;padding-left:53px}}

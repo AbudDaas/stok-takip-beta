@@ -336,3 +336,22 @@ body[data-role="admin"] .topbar-title::after{content:"ADMIN";font-size:10px;font
 
 /* Özet açıkken eski üst özet kutuları gizlenir (aynı bilgi Özet'te var) */
 #app:has(#tab-home.active) .stats-grid{display:none;}
+
+/* =====================================================================
+   TELEFONDA YANA KAYMAYI ÖNLE: sayfa asla ekrandan geniş olmasın
+   ===================================================================== */
+html{overflow-x:hidden;max-width:100%;}
+body{overflow-x:clip;max-width:100%;}
+img,video,canvas,svg,table{max-width:100%;}
+.tab-panel,.card,.home,.home-top>*,.home-pair>*,.product-row{min-width:0;max-width:100%;}
+.product-row *,.card *{overflow-wrap:anywhere;}
+@media (max-width:720px){
+  .topbar{gap:8px;}
+  .topbar-title{min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;}
+  .topbar-title span{overflow:hidden;text-overflow:ellipsis;}
+  .topbar-right{flex:0 0 auto;gap:6px;}
+  .lang-btn{padding:4px 6px;}
+  .sync-badge{padding:4px 6px;}
+  .icon-btn-topbar{width:32px;height:32px;}
+  table{display:block;overflow-x:auto;}
+}
