@@ -6,10 +6,10 @@ const escope = require("eslint-scope");
 const SRC_DIR = require("path").join(__dirname, "js");
 
 const KNOWN_GLOBALS = new Set([
-  "window", "document", "navigator", "console", "fetch", "localStorage", "sessionStorage",
+  "window", "Uint32Array", "btoa", "atob", "crypto", "TextEncoder", "document", "navigator", "console", "fetch", "localStorage", "sessionStorage",
   "Notification", "SpeechSynthesisUtterance", "FileReader", "FormData", "File", "Blob",
   "URL", "URLSearchParams", "QRCode", "L", "Image", "performance", "XLSX", "confirm", "firebase", "setTimeout",
-  "clearTimeout", "requestAnimationFrame", "caches", "Html5Qrcode", "chainConfig",
+  "clearTimeout", "requestAnimationFrame", "caches", "Html5Qrcode", "chainConfig", "trendConfig", "getComputedStyle", "MutationObserver",
   "bulkScanConfig", "imageConfig", "CustomEvent", "pushConfig", "adminConfig", "firebaseConfig", "Math", "Date",
   "JSON", "Object", "Array", "String", "Number", "Boolean", "Promise", "Map", "Set",
   "RegExp", "undefined", "Error", "isNaN", "parseInt", "parseFloat", "encodeURIComponent",

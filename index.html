@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://www.gstatic.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://firebasestorage.googleapis.com https://*.workers.dev; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://*.googleapis.com https://*.google.com https://*.workers.dev https://identitytoolkit.googleapis.com https://www.gstatic.com wss://*.firebaseio.com; frame-src 'none'; object-src 'none'; base-uri 'self';" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Bakkal Stok Takip</title>
-<meta name="theme-color" content="#25573C" />
+<meta name="theme-color" content="#FBF7F0" />
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -1191,7 +1191,7 @@
 
         <label class="field-label" style="margin-top:12px;" data-i18n="brandColorLabel">Ana Renk</label>
         <div style="display:flex;align-items:center;gap:10px;">
-          <input id="brandColorInput" type="color" value="#25573C" style="width:52px;height:40px;border:none;border-radius:8px;padding:0;cursor:pointer;" />
+          <input id="brandColorInput" type="color" value="#A9553A" style="width:52px;height:40px;border:none;border-radius:8px;padding:0;cursor:pointer;" />
           <p class="card-subtitle" style="margin:0;" data-i18n="brandColorSubtitle">Butonlar, sekme vurguları ve kataloğun ana rengi bu olur.</p>
         </div>
 
@@ -2253,7 +2253,21 @@
       <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
       <span data-i18n="navAdmin">Yönetim</span>
     </button>
+    <button class="nav-btn more-btn" id="moreNavBtn" type="button">
+      <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+      <span data-i18n="navMore">Diğer</span>
+    </button>
   </nav>
+
+  <!-- "Diğer" çekmecesi (telefon alt menüsü) -->
+  <div id="moreSheet" class="more-sheet">
+    <div class="more-backdrop"></div>
+    <div class="more-panel" role="dialog" aria-modal="true">
+      <div class="more-grip"></div>
+      <h3 class="more-title" data-i18n="moreTitle">Tüm bölümler</h3>
+      <div id="moreGrid" class="more-grid"></div>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>

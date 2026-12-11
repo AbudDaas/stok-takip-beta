@@ -93,7 +93,7 @@ export function buildHome(snap, fns) {
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
     .slice(0, 5);
 
-  return { cash, todayCount: todaySales.length, receivable, receivableCount, payable, payableCount, tip, recent };
+  return { cash, todayCount: todaySales.length, outCount: out, lowCount: low, receivable, receivableCount, payable, payableCount, tip, recent };
 }
 
 function el(id) {
@@ -158,19 +158,35 @@ export function renderHome() {
         .join("")
     : `<li class="home-move-empty">${escapeHtml(t("homeRecentEmpty"))}</li>`;
 
+  const critical = h.outCount + h.lowCount;
+  const cashText = hideTotals ? "•••" : escapeHtml(Object.values(h.cash).some((v) => v !== 0) ? formatCashTotals(h.cash) : formatTL(0));
+  const quick = QUICK_ACTIONS.filter(([tab]) => isTabAllowed(tab))
+    .map(([tab, icon, key]) => `<button type="button" class="home-q home-go" data-tab="${tab}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${escapeHtml(t(key))}</span></button>`)
+    .join("");
+
   root.innerHTML = `
     <header class="home-head">
       <div><p class="home-hello">${escapeHtml(t("homeGreeting"))}</p><h2 class="home-title">${name}</h2></div>
     </header>
-    <section class="home-hero" aria-label="${escapeHtml(t("homeTodayCash"))}">
-      <p class="home-hero-label">${escapeHtml(t("homeTodayCash"))}</p>
-      <p class="home-hero-value">${hideTotals ? "•••" : escapeHtml(Object.values(h.cash).some((v) => v !== 0) ? formatCashTotals(h.cash) : formatTL(0))}</p>
-      <span class="home-chip">${escapeHtml(fill("homeSalesCount", h.todayCount))}</span>
-    </section>
+    <div class="home-top">
+      <section class="home-card" aria-label="${escapeHtml(t("homeCashToday"))}">
+        <span class="home-card-label">${escapeHtml(t("homeCashToday"))}</span>
+        <span class="home-card-value">${cashText}</span>
+        <span class="home-chip ok">${escapeHtml(fill("homeSalesCount", h.todayCount))}</span>
+      </section>
+      <button type="button" class="home-card home-go ${critical ? "alert" : "calm"}" data-tab="tab-orders">
+        <span class="home-card-label">${escapeHtml(t("homeCritical"))}</span>
+        <span class="home-card-value">${critical ? escapeHtml(fill("homeCriticalCount", critical)) : "0"}</span>
+        <span class="home-chip ${critical ? "" : "ok"}">${escapeHtml(t(critical ? "homeOrderNeeded" : "homeStockOk"))}</span>
+      </button>
+    </div>
     <section class="home-assistant" aria-label="${escapeHtml(t("homeAssistant"))}">
       <p class="home-assistant-label"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${escapeHtml(t("homeAssistant"))}</p>
       <p class="home-assistant-text">${escapeHtml(tipText)}</p>
-      <button type="button" class="btn btn-primary btn-sm home-go" data-tab="${tipGo[0]}">${escapeHtml(tipGo[1])}</button>
+      <div class="home-actions">
+        <button type="button" class="btn btn-primary btn-sm home-go" data-tab="${tipGo[0]}">${escapeHtml(tipGo[1])}</button>
+        <button type="button" class="btn btn-sm btn-outline-soft home-go" data-tab="tab-ai">${escapeHtml(t("homeTipActionAi"))}</button>
+      </div>
     </section>
     <div class="home-pair">
       <button type="button" class="home-tile in home-go" data-tab="tab-veresiye">
@@ -184,8 +200,71 @@ export function renderHome() {
         <small>${escapeHtml(fill("homeSuppliersOwed", h.payableCount))}</small>
       </button>
     </div>
+    ${quick ? `<h3 class="home-section">${escapeHtml(t("homeQuick"))}</h3><div class="home-quick">${quick}</div>` : ""}
     <h3 class="home-section">${escapeHtml(t("homeRecent"))}</h3>
     <ul class="home-moves">${recent}</ul>`;
+}
+
+/** Rol yüzünden gizlenen sekme düğmeleri satır içi display:none taşır (CSS'le gizlenenler sayılmaz). */
+function isTabAllowed(tab) {
+  const btn = document.querySelector(`.nav-btn[data-tab="${tab}"]`);
+  return Boolean(btn) && btn.style.display !== "none";
+}
+
+const QUICK_ACTIONS = [
+  ["tab-kasa", "fa-money-bill-register", "navKasa"],
+  ["tab-scan", "fa-qrcode", "navScan"],
+  ["tab-products", "fa-list", "navProducts"],
+  ["tab-orders", "fa-triangle-exclamation", "navOrders"],
+  ["tab-veresiye", "fa-book", "navVeresiye"],
+  ["tab-suppliers", "fa-truck", "navSuppliers"],
+  ["tab-expenses", "fa-file-invoice-dollar", "navExpenses"],
+  ["tab-pricechanges", "fa-arrow-right-arrow-left", "navPriceChanges"]
+];
+
+const PRIMARY_TABS = ["tab-home", "tab-products", "tab-kasa", "tab-veresiye"];
+
+/** "Diğer" çekmecesi: telefonda alt menüde yer almayan sekmeleri listeler. */
+function initMoreSheet() {
+  const nav = document.querySelector(".bottom-nav");
+  const moreBtn = el("moreNavBtn");
+  const sheet = el("moreSheet");
+  if (!nav || !moreBtn || !sheet) return;
+  const grid = el("moreGrid");
+  const close = () => sheet.classList.remove("open");
+  const open = () => {
+    const items = [...nav.querySelectorAll(".nav-btn[data-tab]")].filter((b) => !PRIMARY_TABS.includes(b.dataset.tab) && b.style.display !== "none");
+    grid.innerHTML = "";
+    items.forEach((b) => {
+      const it = document.createElement("button");
+      it.type = "button";
+      it.className = "more-item" + (b.classList.contains("active") ? " active" : "");
+      const icon = b.querySelector("i");
+      if (icon) it.appendChild(icon.cloneNode(true));
+      const label = document.createElement("span");
+      label.textContent = (b.querySelector("span") || b).textContent.trim();
+      it.appendChild(label);
+      const badge = b.querySelector(".nav-badge");
+      if (badge && badge.style.display !== "none" && badge.textContent.trim()) it.appendChild(badge.cloneNode(true));
+      it.addEventListener("click", () => {
+        close();
+        b.click();
+      });
+      grid.appendChild(it);
+    });
+    sheet.classList.add("open");
+  };
+  moreBtn.addEventListener("click", open);
+  sheet.querySelector(".more-backdrop").addEventListener("click", close);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+  const sync = () => {
+    const onOther = [...nav.querySelectorAll(".nav-btn.active[data-tab]")].some((b) => !PRIMARY_TABS.includes(b.dataset.tab));
+    moreBtn.classList.toggle("active", onOther);
+  };
+  new MutationObserver(sync).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
+  sync();
 }
 
 export function initHome() {
@@ -194,7 +273,7 @@ export function initHome() {
   const go = (tab) => {
     const btn = document.querySelector(`.nav-btn[data-tab="${tab}"]`);
     // Gizli (yetkisiz) sekmeye Özet ekranından geçilemez.
-    if (btn && getComputedStyle(btn).display !== "none") btn.click();
+    if (btn && btn.style.display !== "none") btn.click();
   };
   root.addEventListener("click", (e) => {
     const b = e.target.closest(".home-go");
@@ -202,4 +281,5 @@ export function initHome() {
   });
   const fab = el("aiFab");
   if (fab) fab.addEventListener("click", () => go("tab-ai"));
+  initMoreSheet();
 }

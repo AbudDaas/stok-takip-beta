@@ -285,7 +285,7 @@ document.getElementById("deleteCustomerBtn").addEventListener("click", () => {
     if (confirm(state.t("confirmDeleteCustomer"))) deleteCustomer(state.activeCustomerId);
   });
 
-document.querySelectorAll(".nav-btn").forEach((btn) => {
+document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
