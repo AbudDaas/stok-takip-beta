@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
 <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/customer-loyalty.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -626,6 +627,12 @@
       <p class="card-title" data-i18n="customersTitle">Müşteriler</p>
       <div id="customerList" class="list"></div>
       <p id="customerEmptyState" class="empty-state" data-i18n="emptyCustomers">Henüz müşteri yok.</p>
+
+      <div class="card customer-loyalty-card">
+        <p class="card-title" data-i18n="loyaltyClubTitle">⭐ Müşteri kulübü</p>
+        <input id="customerLoyaltySearch" class="cloy-search" type="search" placeholder="İsim veya telefon ara…" autocomplete="off" />
+        <div id="customerLoyaltyRoot"></div>
+      </div>
 
       <div class="card" style="margin-top:16px;">
         <p class="card-title" data-i18n="giftCardTitle">🎁 Hediye Kartları</p>
@@ -2145,6 +2152,16 @@
   </div>
 
   <!-- MÜŞTERİ DETAY MODAL -->
+  <div id="customerQrModal" class="modal-overlay" style="display:none;">
+    <div class="modal customer-qr-content">
+      <h3 id="customerQrName"></h3>
+      <p id="customerQrHint"></p>
+      <div id="customerQrCode"></div>
+      <p id="customerQrCodeValue"></p>
+      <button id="closeCustomerQrBtn" type="button" class="btn btn-block">Kapat</button>
+    </div>
+  </div>
+
   <div id="customerModal" class="modal-overlay" style="display:none;">
     <div class="modal">
       <div class="modal-header">

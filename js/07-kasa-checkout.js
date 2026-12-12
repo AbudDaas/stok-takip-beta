@@ -11,7 +11,8 @@ import { clearCashInputs, computeCashReceipt, readCashInputs, renderCashPanel, u
 import { attemptSendToFiscalProvider } from './04-fiscal.js';
 import { adjustQty, findProductByCaseScan, findProductByScan, getDisplayName, parseScaleBarcode, updateOutOfStockTracking } from './05-products.js';
 import { measurePerf } from './22-perf-logger.js';
-import { clearVeresiyeCustomerSelection, earnLoyaltyPoints, redeemLoyaltyPoints } from './06-veresiye.js';
+import { clearVeresiyeCustomerSelection, selectVeresiyeCustomer } from './06-veresiye.js';
+import { handleMemberScan, planRedemption, pointsForSale } from './52-customer-loyalty.js';
 import { findGiftCardByCode, redeemGiftCard } from './23-giftcards.js';
 import { renderAll } from './20-navigation.js';
 
@@ -309,6 +310,22 @@ export function playBeepSound() {
 
 export function onScanSuccessKasa(decodedText) {
     if (state.kasaScanCooldown) return;
+
+    // Müşteri üyelik QR'ı mı? Öyleyse ürün aramadan müşteriyi seç.
+    const member = handleMemberScan(decodedText, selectVeresiyeCustomer);
+    if (member) {
+      if (member === "unknown") {
+        showToast(state.t("alertSelectCustomer"), "error");
+        return;
+      }
+      playBeepSound();
+      state.kasaScanCooldown = true;
+      showKasaScanFeedback(`⭐ ${member.name}`);
+      setTimeout(() => {
+        state.kasaScanCooldown = false;
+      }, state.scanCooldownMs || 3000);
+      return;
+    }
 
     // Terazi barkodu mu diye bak — kasap/manav/şarküteri terazisinden çıkan
     // barkod, ürünü VE ağırlığını (kg) kendi içinde taşıyor.
@@ -627,7 +644,9 @@ export function setPaymentType(type) {
     document.getElementById("payKartBtn").classList.toggle("active", type === "kart");
     document.getElementById("payVeresiyeBtn").classList.toggle("active", type === "veresiye");
     document.getElementById("payGiftCardBtn").classList.toggle("active", type === "hediye");
-    document.getElementById("veresiyeCustomerRow").style.display = type === "veresiye" ? "block" : "none";
+    // Müşteri seçimi her ödeme türünde açık: nakit/kart alışverişinde de puan işlesin (veresiyede zorunlu).
+    document.getElementById("veresiyeCustomerRow").style.display = type === "veresiye" || (state.loyaltyEnabled && type !== "hediye") ? "block" : "none";
+    document.getElementById("veresiyeCustomerSearch").placeholder = state.t(type === "veresiye" ? "searchCustomerPh" : "loyaltyCustomerPh");
     document.getElementById("giftCardPaymentRow").style.display = type === "hediye" ? "block" : "none";
     renderCashPanel();
     if (type !== "hediye") {
@@ -662,32 +681,37 @@ function completeSaleImpl() {
 
     let customerId = null;
     let customerName = null;
+    const pickedId = document.getElementById("veresiyeCustomerSelectedId").value;
+    const pickedCustomer = pickedId ? state.customers.find((x) => x.id === pickedId) : null;
     if (state.selectedPaymentType === "veresiye") {
       if (!state.customers.length) {
         showToast(state.t("alertNeedCustomer"), "error");
         return;
       }
-      customerId = document.getElementById("veresiyeCustomerSelectedId").value;
-      const c = state.customers.find((x) => x.id === customerId);
-      if (!c) {
+      if (!pickedCustomer) {
         showToast(state.t("alertSelectCustomer"), "error");
         return;
       }
-      customerName = c.name;
+    }
+    // Müşteri seçildiyse (her ödeme türünde) satış ona bağlanır; borç yalnızca veresiyede doğar.
+    if (pickedCustomer) {
+      customerId = pickedCustomer.id;
+      customerName = pickedCustomer.name;
     }
 
     const subtotal = state.cart.reduce((sum, c) => sum + calcLineTotal(c), 0);
     const discountInput = document.getElementById("cartDiscount");
     let discount = Math.min(Number(discountInput.value) || 0, subtotal);
 
-    // Sadakat puanı kullanılmak isteniyorsa (sadece veresiye müşterisi
-    // seçiliyken mümkün, çünkü puan/müşteri eşleşmesi oradan geliyor),
-    // kullanılan puanı indirime ekle.
+    // Sadakat puanı: indirim şimdi hesaplanır ama puan, satış GERÇEKTEN kaydedilince düşülür
+    // (hediye kartı/limit/kur kontrolü satışı durdurursa puan kaybolmasın).
+    let loyaltyUsed = 0;
     const loyaltyRedeemInput = document.getElementById("loyaltyRedeemInput");
     const pointsToRedeem = loyaltyRedeemInput ? Number(loyaltyRedeemInput.value) || 0 : 0;
-    if (pointsToRedeem > 0 && customerId) {
-      const pointsDiscount = redeemLoyaltyPoints(customerId, pointsToRedeem);
-      discount = Math.min(discount + pointsDiscount, subtotal);
+    if (state.loyaltyEnabled && pointsToRedeem > 0 && pickedCustomer) {
+      const plan = planRedemption(pickedCustomer.loyaltyPoints, pointsToRedeem, state.loyaltyRedeemRate, subtotal - discount);
+      loyaltyUsed = plan.points;
+      discount = Math.min(discount + plan.discount, subtotal);
     }
 
     const total = Math.max(0, subtotal - discount);
@@ -760,6 +784,8 @@ function completeSaleImpl() {
       ...currentStaffInfo(),
       customerId,
       customerName,
+      loyaltyUsed,
+      loyaltyEarned: 0,
       currency: state.currency,
       usdRate: latestRate(state.exchangeRates, state.currency) || null
     };
@@ -769,7 +795,17 @@ function completeSaleImpl() {
       newSale.changeGiven = cashReceipt.change;
     }
     state.sales.push(newSale);
-    if (customerId) earnLoyaltyPoints(customerId, total);
+    if (customerId && pickedCustomer) {
+      if (loyaltyUsed > 0) pickedCustomer.loyaltyPoints = Math.max(0, (pickedCustomer.loyaltyPoints || 0) - loyaltyUsed);
+      // Puan yalnızca ÖDENMİŞ alışverişte kazanılır; veresiye (henüz tahsil edilmemiş borç) puan vermez.
+      if (state.loyaltyEnabled && state.selectedPaymentType !== "veresiye") {
+        const earned = pointsForSale(total, state.loyaltyEarnRate);
+        if (earned > 0) {
+          pickedCustomer.loyaltyPoints = (pickedCustomer.loyaltyPoints || 0) + earned;
+          newSale.loyaltyEarned = earned;
+        }
+      }
+    }
     if (giftCardCode) redeemGiftCard(giftCardCode, total);
     attemptSendToFiscalProvider(newSale);
     logAudit("Satış tamamlandı", `${formatTL(total)} (${saleItems.length} ürün)`);

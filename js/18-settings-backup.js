@@ -328,8 +328,17 @@ export function copyPublicCatalogLink() {
       .catch(() => {});
   }
 
+/** Kasadaki müşteri kutusu: veresiyede ya da sadakat açıkken görünür. */
+function syncLoyaltyCustomerRow() {
+    const row = document.getElementById("veresiyeCustomerRow");
+    if (!row) return;
+    const t = state.selectedPaymentType;
+    row.style.display = t === "veresiye" || (state.loyaltyEnabled && t !== "hediye") ? "block" : "none";
+  }
+
 export function toggleLoyalty(checked) {
     state.loyaltyEnabled = checked;
+    syncLoyaltyCustomerRow();
     document.getElementById("loyaltyConfig").style.display = checked ? "block" : "none";
     const targetRef = state.originalDocRef || state.docRef;
     if (targetRef) {
@@ -353,6 +362,7 @@ export function renderLoyaltySettings() {
     const toggle = document.getElementById("loyaltyToggle");
     if (!toggle) return;
     toggle.checked = !!state.loyaltyEnabled;
+    syncLoyaltyCustomerRow();
     document.getElementById("loyaltyConfig").style.display = state.loyaltyEnabled ? "block" : "none";
     document.getElementById("loyaltyEarnRate").value = state.loyaltyEarnRate || 10;
     document.getElementById("loyaltyRedeemRate").value = state.loyaltyRedeemRate || 10;

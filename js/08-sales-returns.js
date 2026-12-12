@@ -10,6 +10,7 @@ import { latestRate, sanitizeRate } from './27-currency.js';
 import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening } from './34-cash-opening.js';
 import { renderWasteReport } from './35-waste.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
+import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
 
 export function getReturnedQtyForItem(saleId, itemName) {
     return state.returns
@@ -86,6 +87,14 @@ export function confirmReturn() {
       totalRefund
     });
 
+    // İade edilen tutarın kazandırdığı puanı geri al (satış puan kazandırmışsa).
+    if (sale.customerId && (Number(sale.loyaltyEarned) || 0) > 0) {
+      const cust = state.customers.find((x) => x.id === sale.customerId);
+      if (cust) {
+        const back = Math.min(pointsToReverse(totalRefund, state.loyaltyEarnRate, cust.loyaltyPoints), Number(sale.loyaltyEarned) || 0);
+        cust.loyaltyPoints = (cust.loyaltyPoints || 0) - back;
+      }
+    }
     logAudit("İade alındı", `${formatTL(totalRefund)} (${returnItems.length} ürün)`);
     save();
     renderAll();
@@ -107,6 +116,7 @@ export function cancelSale(saleId) {
         recordStockMovement({ product: p, type: "sale_cancel", before: qtyBefore, after: p.qty, ref: sale.id });
       }
     });
+    reverseSaleLoyalty(sale);
     state.sales = state.sales.filter((s) => s.id !== saleId);
     logAudit("Satış iptal edildi", formatTL(sale.total));
     save();

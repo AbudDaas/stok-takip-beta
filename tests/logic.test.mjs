@@ -26,6 +26,7 @@ import { DOC_LIMIT_BYTES, estimateDocBytes, sizeLevel, validateBackup } from "..
 import { applyTransfer, buildTransferRecord, checkTransfer, normalizeQty, productKey } from "../js/44-branch-transfer.js";
 import { branchNeeds, combineOrders, groupBySupplier, orderText, ordersCsv, recentPurchases } from "../js/45-combined-orders.js";
 import { buildHome, bizKey, roleKey } from "../js/51-home-dashboard.js";
+import { MEMBER_QR_PREFIX, handleMemberScan, parseMemberQr, planRedemption, pointsForSale, pointsToReverse, reverseSaleLoyalty } from "../js/52-customer-loyalty.js";
 import { categoryFromBusiness, evaluateCandidate, rankCandidates, resolveCategory } from "../js/50-trend-system.js";
 import { activityFeed, branchSalesReport, chainSalesReport, feedCsv, periodRange, salesCsv, staffActivity } from "../js/46-chain-reports.js";
 import { addStaffToList, blockedFor, effectivePerms, lastActivity, normalizePerms, removeStaffFromList, setStaffPerm, setStaffRole } from "../js/47-staff-permissions.js";
@@ -1570,6 +1571,42 @@ test("Özet: kasa, alacak, borç, öneri ve son hareketler", () => {
   assert.deepEqual(h.tip, { kind: "out", n: 1 });
   assert.equal(h.recent.length, 4);
   assert.equal(h.recent[h.recent.length - 1].amount, 999);
+});
+
+
+// ---------- Müşteri sadakat sistemi ----------
+test("Sadakat: üye QR ayrıştırma", () => {
+  assert.strictEqual(parseMemberQr(MEMBER_QR_PREFIX + "abc123"), "abc123");
+  assert.strictEqual(parseMemberQr("8690504012345"), null);
+  assert.strictEqual(parseMemberQr(MEMBER_QR_PREFIX), null);
+});
+test("Sadakat: kazanılan puan", () => {
+  assert.strictEqual(pointsForSale(99, 10), 9);
+  assert.strictEqual(pointsForSale(0, 10), 0);
+  assert.strictEqual(pointsForSale(55, 0), 5); // geçersiz oran → 10
+});
+test("Sadakat: puan kullanımı eldeki puanı ve sepet tutarını aşmaz", () => {
+  assert.deepStrictEqual(planRedemption(50, 30, 10, 100), { points: 30, discount: 3 });
+  assert.deepStrictEqual(planRedemption(20, 30, 10, 100), { points: 20, discount: 2 });
+  assert.deepStrictEqual(planRedemption(500, 500, 10, 4), { points: 40, discount: 4 });
+  assert.deepStrictEqual(planRedemption(50, -5, 10, 100), { points: 0, discount: 0 });
+});
+test("Sadakat: iade ve iptal puanı geri alır", () => {
+  assert.strictEqual(pointsToReverse(50, 10, 3), 3);
+  state.customers = [{ id: "c9", name: "A", loyaltyPoints: 12 }];
+  reverseSaleLoyalty({ customerId: "c9", loyaltyEarned: 5, loyaltyUsed: 20 });
+  assert.strictEqual(state.customers[0].loyaltyPoints, 27);
+  reverseSaleLoyalty({ customerId: "c9", loyaltyEarned: 100, loyaltyUsed: 0 });
+  assert.strictEqual(state.customers[0].loyaltyPoints, 0);
+});
+test("Sadakat: kasada üye QR müşteriyi seçer", () => {
+  state.customers = [{ id: "c1", name: "Ayşe" }];
+  let picked = null;
+  assert.strictEqual(handleMemberScan("8690000000001", (id) => (picked = id)), false);
+  assert.strictEqual(handleMemberScan(MEMBER_QR_PREFIX + "yok", (id) => (picked = id)), "unknown");
+  assert.strictEqual(picked, null);
+  assert.strictEqual(handleMemberScan(MEMBER_QR_PREFIX + "c1", (id) => (picked = id)).name, "Ayşe");
+  assert.strictEqual(picked, "c1");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
