@@ -352,13 +352,14 @@ export function saveLoyaltySettings() {
     state.loyaltyReward = document.getElementById("loyaltyReward").value.trim();
     state.loyaltyRewardValue = Math.max(0, Number(document.getElementById("loyaltyRewardValue").value) || 0);
     state.loyaltyStampMin = Math.max(0, Number(document.getElementById("loyaltyStampMin").value) || 0);
+    state.loyaltyApproveNew = document.getElementById("loyaltyApproveNew").checked;
     const earnRate = Number(document.getElementById("loyaltyEarnRate").value) || 10;
     const redeemRate = Number(document.getElementById("loyaltyRedeemRate").value) || 10;
     state.loyaltyEarnRate = earnRate;
     state.loyaltyRedeemRate = redeemRate;
     const targetRef = state.originalDocRef || state.docRef;
     if (targetRef) {
-      targetRef.set({ loyaltyEarnRate: earnRate, loyaltyRedeemRate: redeemRate, loyaltyMode: state.loyaltyMode, loyaltyStampGoal: state.loyaltyStampGoal, loyaltyReward: state.loyaltyReward, loyaltyRewardValue: state.loyaltyRewardValue, loyaltyStampMin: state.loyaltyStampMin }, { merge: true }).catch((e) => console.error("Sadakat ayarları kaydedilemedi", e));
+      targetRef.set({ loyaltyEarnRate: earnRate, loyaltyRedeemRate: redeemRate, loyaltyMode: state.loyaltyMode, loyaltyStampGoal: state.loyaltyStampGoal, loyaltyReward: state.loyaltyReward, loyaltyRewardValue: state.loyaltyRewardValue, loyaltyStampMin: state.loyaltyStampMin, loyaltyApproveNew: state.loyaltyApproveNew }, { merge: true }).catch((e) => console.error("Sadakat ayarları kaydedilemedi", e));
     }
     showToast(state.t("loyaltySettingsSaved"), "success");
   }
@@ -376,6 +377,7 @@ export function renderLoyaltySettings() {
     document.getElementById("loyaltyReward").value = state.loyaltyReward || "";
     document.getElementById("loyaltyRewardValue").value = state.loyaltyRewardValue || 0;
     document.getElementById("loyaltyStampMin").value = state.loyaltyStampMin || 0;
+    document.getElementById("loyaltyApproveNew").checked = state.loyaltyApproveNew !== false;
     syncLoyaltyModeBlocks();
   }
 

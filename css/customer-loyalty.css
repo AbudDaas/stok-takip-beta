@@ -30,3 +30,7 @@
 .cloy-side b{white-space:nowrap}
 .cloy-side>span:not(.cloy-btns){text-align:end}
 @media(max-width:650px){.cloy-side{flex-wrap:wrap;gap:8px}.cloy-btns{justify-content:flex-start}}
+
+.last-sale-code{align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:10px 14px;border-radius:16px;border:2px dashed var(--navy-light);background:color-mix(in srgb,var(--navy) 8%,var(--surface))}
+.last-sale-code small{display:block;color:var(--text-secondary);font-size:12px}
+.last-sale-code strong{font-size:30px;letter-spacing:.12em;color:var(--navy);font-variant-numeric:tabular-nums}

@@ -121,7 +121,7 @@
     }
   },
   "launch_handler": {
-    "client_mode": "focus-existing"
+    "client_mode": "navigate-existing"
   },
   "edge_side_panel": {
     "preferred_width": 480

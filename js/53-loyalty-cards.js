@@ -5,10 +5,11 @@
  * DÜRÜST NOT: Apple/Google Wallet kartı ve "100 metre yakında bildirim" YOK (ikisi ayrı geliştirici hesabı /
  * yerel uygulama ister). Yerine: kart.html web sayfası (telefonun ana ekranına eklenir) + üye QR'ı.
  *
- * Veri akışı (Firestore, ek sunucu yok):
- *  - loyaltyJoins/{id}  : müşteri kart.html'den katılma isteği bırakır (herkes oluşturabilir, yalnız işletme okur)
- *  - loyaltyCards/{id}  : müşterinin kart görüntüsü (id tahmin edilemez; herkes TEK belgeyi okuyabilir, listeleyemez)
- *    id = katılma isteğinin id'si ya da el ile oluşturulan rastgele kimlik.
+ * Akış (Firestore, ek sunucu yok):
+ *  1. Satış bitince fişe/ekrana 6 haneli, tek kullanımlık KOD yazılır (sale.loyaltyCode).
+ *  2. Müşteri katalogdaki karttan ad + telefon + kodu yazar → loyaltyClaims/{id} (herkes oluşturabilir, yalnız işletme okur).
+ *  3. İşletmenin uygulaması açıkken isteği izler: kodu satışla eşleştirir, damga işler, kartı (loyaltyCards/{id}) günceller.
+ *     Yeni üye için onay istenebilir (loyaltyApproveNew). Sonuç kartın lastResult alanıyla müşteriye döner.
  */
 
 import { state } from './00-state.js';
@@ -72,6 +73,56 @@ export function visitSummary(customerId, sales) {
   return { count: mine.length, last };
 }
 
+
+export const CODE_TTL_DAYS = 7;
+export const MAX_CLAIMS_PER_DAY = 3;
+
+/** Saf: 6 haneli satış kodu; kullanımdaki kodlarla çakışmaz. rand 0..1 döndürür (test için verilebilir). */
+export function makeSaleCode(sales, now = Date.now(), rand = Math.random) {
+  const used = new Set(
+    (sales || []).filter((x) => x.loyaltyCode && now - new Date(x.timestamp).getTime() < (CODE_TTL_DAYS + 1) * 86400000).map((x) => x.loyaltyCode)
+  );
+  for (let i = 0; i < 50; i++) {
+    const c = String(Math.floor(100000 + rand() * 900000));
+    if (!used.has(c)) return c;
+  }
+  return String(Math.floor(100000 + rand() * 900000));
+}
+
+/** Saf: koda uyan, kullanılmamış, süresi dolmamış satış. */
+export function findClaimSale(sales, code, now = Date.now()) {
+  const c = String(code || "").replace(/\D/g, "");
+  if (c.length !== 6) return null;
+  return (
+    (sales || []).find(
+      (x) => x.loyaltyCode === c && !x.loyaltyClaimedBy && !x.cancelled && now - new Date(x.timestamp).getTime() <= CODE_TTL_DAYS * 86400000
+    ) || null
+  );
+}
+
+/** Saf: müşterinin bugün koduyla aldığı damga sayısı. */
+export function claimsToday(sales, customerId, now = new Date()) {
+  const d = new Date(now);
+  return (sales || []).filter((x) => {
+    if (x.loyaltyClaimedBy !== customerId || !x.loyaltyClaimedAt) return false;
+    const t = new Date(x.loyaltyClaimedAt);
+    return t.getFullYear() === d.getFullYear() && t.getMonth() === d.getMonth() && t.getDate() === d.getDate();
+  }).length;
+}
+
+/** Saf: telefonun son 10 hanesi (eşleştirme için). */
+export function phoneKey(phone) {
+  return String(phone || "").replace(/\D/g, "").slice(-10);
+}
+
+/** Saf: istek ne olacak? {action:"apply"|"reject"|"pending", reason?} */
+export function decideClaim({ sale, customer, approveNew, todayCount, maxPerDay = MAX_CLAIMS_PER_DAY }) {
+  if (!sale) return { action: "reject", reason: "code" };
+  if (!customer) return approveNew ? { action: "pending" } : { action: "apply", create: true };
+  if (todayCount >= maxPerDay) return { action: "reject", reason: "limit" };
+  return { action: "apply" };
+}
+
 /** Saf: kart belgesi (yalnız müşterinin görmesi gereken alanlar; telefon YOK). */
 export function cardPayload(c, ctx) {
   const v = visitSummary(c.id, ctx.sales);
@@ -100,19 +151,21 @@ export function randomId() {
 function bizId() {
   return state.docRef ? state.docRef.id : null;
 }
-function baseUrl() {
-  return new URL("kart.html", location.href).href;
-}
+/** Katalog bağlantısı: QR bunu açar; kart katalogun içindedir (kart=1 → kart penceresi kendiliğinden açılır). */
 export function joinLink() {
   const id = bizId();
-  return id ? `${baseUrl()}?b=${encodeURIComponent(id)}&n=${encodeURIComponent(state.businessName || "")}` : "";
+  return id ? `${catalogUrl()}?id=${encodeURIComponent(id)}&kart=1` : "";
 }
 export function cardLink(cardId) {
-  return `${baseUrl()}?c=${encodeURIComponent(cardId)}`;
+  const id = bizId();
+  return `${catalogUrl()}?id=${encodeURIComponent(id || "")}&c=${encodeURIComponent(cardId)}&kart=1`;
+}
+function catalogUrl() {
+  return new URL("katalog.html", location.href).href;
 }
 
 /** Kartı buluta yazar (hata sessiz; satışı asla engellemez). */
-export function publishCard(c) {
+export function publishCard(c, lastResult) {
   if (!c || !c.cardId || !state.db || !bizId()) return;
   const payload = cardPayload(c, {
     sales: state.sales,
@@ -122,7 +175,33 @@ export function publishCard(c) {
     goal: state.loyaltyStampGoal,
     rewardText: state.loyaltyReward
   });
-  state.db.collection("loyaltyCards").doc(c.cardId).set(payload).catch((e) => console.error("Kart güncellenemedi", e));
+  if (lastResult) payload.lastResult = lastResult;
+  state.db.collection("loyaltyCards").doc(c.cardId).set(payload, { merge: true }).catch((e) => console.error("Kart güncellenemedi", e));
+}
+
+/** Üyesi olmayan istekler için "taslak kart": müşteri sonucu (onay bekliyor / kod hatalı) görsün diye. */
+function publishStub(cardId, claim, lastResult, pending) {
+  if (!state.db || !bizId() || !cardId) return;
+  state.db
+    .collection("loyaltyCards")
+    .doc(cardId)
+    .set({
+      businessId: bizId(),
+      customerId: "",
+      shopName: state.businessName || "",
+      brandColor: state.brandColor || "",
+      name: String(claim.name || "").slice(0, 60),
+      stamps: 0,
+      goal: Math.max(1, Math.floor(Number(state.loyaltyStampGoal) || 5)),
+      rewards: 0,
+      rewardText: state.loyaltyReward || "",
+      visits: 0,
+      lastVisit: "",
+      updatedAt: new Date().toISOString(),
+      pending: Boolean(pending),
+      lastResult
+    })
+    .catch((e) => console.error("Taslak kart yazılamadı", e));
 }
 
 /** Satış tamamlanınca: damga ekle, hediye hakkı doğduysa true döner. */
@@ -181,30 +260,24 @@ export function copyText(text, okMsg) {
   else done();
 }
 
-/* ---------------- Katılma istekleri ---------------- */
-let joins = [];
-let lastFetch = 0;
-let unsubJoins = null;
+/* ---------------- Müşteri istekleri (fiş kodu ile damga) ---------------- */
+let claims = [];
+let unsubClaims = null;
 let watchedBiz = null;
-let autoBusy = false;
+let busy = false;
 
-/**
- * Katılma isteklerini canlı izler. Sadakat açıksa istek GELİR GELMEZ otomatik onaylanır
- * (müşteri kartı birkaç saniyede açılır); kapalıysa listede bekler. Uygulama açık değilken gelen
- * istek, uygulama açılınca işlenir.
- */
+/** İstekleri canlı izler ve (uygulama açıkken) işler. */
 export function watchJoins() {
   if (!state.db || !bizId() || watchedBiz === bizId()) return;
-  if (unsubJoins) unsubJoins();
+  if (unsubClaims) unsubClaims();
   watchedBiz = bizId();
-  unsubJoins = state.db
-    .collection("loyaltyJoins")
+  unsubClaims = state.db
+    .collection("loyaltyClaims")
     .where("businessId", "==", watchedBiz)
     .onSnapshot(
       (snap) => {
-        joins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderJoinRequests();
-        autoApproveJoins();
+        claims = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        processClaims();
       },
       () => {
         watchedBiz = null;
@@ -212,39 +285,99 @@ export function watchJoins() {
     );
 }
 
-async function autoApproveJoins() {
-  if (autoBusy || !state.loyaltyEnabled) return;
-  autoBusy = true;
+async function deleteClaim(id) {
   try {
-    for (const j of [...joins]) await approveJoin(j.id, true);
+    await state.db.collection("loyaltyClaims").doc(id).delete();
+  } catch (e) {
+    console.error("İstek silinemedi", e);
+  }
+  claims = claims.filter((x) => x.id !== id);
+}
+
+function findCustomer(claim) {
+  if (claim.cardId) {
+    const byCard = state.customers.find((x) => x.cardId === claim.cardId);
+    if (byCard) return byCard;
+  }
+  const k = phoneKey(claim.phone);
+  return k.length >= 7 ? state.customers.find((x) => phoneKey(x.phone) === k) || null : null;
+}
+
+async function processClaims() {
+  if (busy) {
+    renderJoinRequests();
+    return;
+  }
+  busy = true;
+  try {
+    if (state.loyaltyEnabled && state.loyaltyMode === "stamps") {
+      for (const claim of [...claims]) {
+        if (pendingIds.has(claim.id)) continue;
+        await handleClaim(claim);
+      }
+    }
   } finally {
-    autoBusy = false;
+    busy = false;
+    renderJoinRequests();
   }
 }
 
-export async function loadJoinRequests(force) {
-  if (!state.db || !bizId()) return;
-  if (!force && Date.now() - lastFetch < 20000) return;
-  lastFetch = Date.now();
-  try {
-    const snap = await state.db.collection("loyaltyJoins").where("businessId", "==", bizId()).get();
-    joins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch (e) {
-    joins = [];
+const pendingIds = new Set(); // onay bekleyen istekler (yeni üye)
+
+async function handleClaim(claim, forceCreate) {
+  const sale = findClaimSale(state.sales, claim.code);
+  const customer = findCustomer(claim);
+  const cardId = claim.cardId || claim.id;
+  const decision = decideClaim({
+    sale,
+    customer,
+    approveNew: forceCreate ? false : state.loyaltyApproveNew !== false,
+    todayCount: customer ? claimsToday(state.sales, customer.id) : 0
+  });
+  if (decision.action === "pending") {
+    pendingIds.add(claim.id);
+    publishStub(cardId, claim, { claimId: claim.id, ok: false, reason: "pending_approval" }, true);
+    return;
   }
-  renderJoinRequests();
+  if (decision.action === "reject") {
+    const res = { claimId: claim.id, ok: false, reason: decision.reason, at: new Date().toISOString() };
+    if (customer && customer.cardId) publishCard(customer, res);
+    else publishStub(cardId, claim, res, false);
+    await deleteClaim(claim.id);
+    return;
+  }
+  let c = customer;
+  if (!c) {
+    c = { id: genId(), name: String(claim.name || "").trim() || "—", phone: String(claim.phone || "").trim(), loyaltyPoints: 0, stamps: 0, rewards: 0, cardId };
+    state.customers.push(c);
+  }
+  if (!c.cardId) c.cardId = cardId;
+  const granted = awardStamp(c);
+  sale.loyaltyStamp = true;
+  sale.loyaltyRewardGranted = granted;
+  sale.loyaltyClaimedBy = c.id;
+  sale.loyaltyClaimedAt = new Date().toISOString();
+  sale.customerId = c.id;
+  sale.customerName = c.name;
+  publishCard(c, { claimId: claim.id, ok: true, granted, at: sale.loyaltyClaimedAt });
+  pendingIds.delete(claim.id);
+  await deleteClaim(claim.id);
+  save();
+  if (granted) showToast(state.t("loyaltyRewardEarned"), "success");
+  import("./20-navigation.js").then((m) => m.renderAll());
 }
 
 export function renderJoinRequests() {
   const box = document.getElementById("loyaltyJoinBox");
   if (!box) return;
-  if (!joins.length) {
+  const list = claims.filter((x) => pendingIds.has(x.id));
+  if (!list.length) {
     box.innerHTML = "";
     return;
   }
   box.innerHTML =
-    `<p class="card-subtitle" style="margin:6px 0;font-weight:700;">🔔 ${escapeHtml(state.t("loyaltyJoinTitle"))} (${joins.length})</p>` +
-    joins
+    `<p class="card-subtitle" style="margin:6px 0;font-weight:700;">🔔 ${escapeHtml(state.t("loyaltyJoinTitle"))} (${list.length})</p>` +
+    list
       .map(
         (j) => `<div class="reminder-row"><div><p class="reminder-name">${escapeHtml(j.name || "")}</p><p class="reminder-meta">${escapeHtml(j.phone || "")}</p></div>
         <div style="display:flex;gap:8px;"><button type="button" class="btn btn-sm btn-primary" data-join-ok="${escapeHtml(j.id)}">${escapeHtml(state.t("approveBtn"))}</button>
@@ -255,35 +388,23 @@ export function renderJoinRequests() {
   box.querySelectorAll("[data-join-no]").forEach((b) => b.addEventListener("click", () => rejectJoin(b.dataset.joinNo)));
 }
 
-export async function approveJoin(id, silent) {
-  const j = joins.find((x) => x.id === id);
-  if (!j) return;
-  const digits = String(j.phone || "").replace(/\D/g, "").slice(-10);
-  // Aynı telefon zaten kayıtlıysa yeni müşteri açma, mevcut müşteriye kartı bağla.
-  let c = digits.length >= 7 ? state.customers.find((x) => String(x.phone || "").replace(/\D/g, "").slice(-10) === digits) : null;
-  if (!c) {
-    c = { id: genId(), name: String(j.name || "").trim() || "—", phone: String(j.phone || "").trim(), loyaltyPoints: 0, stamps: 0, rewards: 0 };
-    state.customers.push(c);
-  }
-  c.cardId = id;
-  publishCard(c);
-  try {
-    await state.db.collection("loyaltyJoins").doc(id).delete();
-  } catch (e) {
-    console.error("İstek silinemedi", e);
-  }
-  joins = joins.filter((x) => x.id !== id);
-  save();
-  if (!silent) showToast(state.t("loyaltyJoinApproved"), "success");
-  import("./20-navigation.js").then((m) => m.renderAll());
+export async function approveJoin(id) {
+  const claim = claims.find((x) => x.id === id);
+  if (!claim) return;
+  pendingIds.delete(id);
+  await handleClaim(claim, true);
+  renderJoinRequests();
 }
 
 export async function rejectJoin(id) {
-  try {
-    await state.db.collection("loyaltyJoins").doc(id).delete();
-  } catch (e) {
-    console.error("İstek silinemedi", e);
-  }
-  joins = joins.filter((x) => x.id !== id);
+  const claim = claims.find((x) => x.id === id);
+  pendingIds.delete(id);
+  if (claim) publishStub(claim.cardId || claim.id, claim, { claimId: claim.id, ok: false, reason: "rejected", at: new Date().toISOString() }, false);
+  await deleteClaim(id);
   renderJoinRequests();
+}
+
+/** Ayarlar değişince (sadakat açıldı/mod değişti) bekleyen istekleri yeniden dene. */
+export function retryClaims() {
+  processClaims();
 }

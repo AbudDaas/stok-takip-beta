@@ -1,5 +1,5 @@
 // Sürüm: çekirdek dosyalar değiştiğinde bu numarayı artır (eski önbellek otomatik silinir).
-const VERSION = "v38";
+const VERSION = "v39";
 const CACHE_NAME = "bakkal-stok-" + VERSION;
 const SHARED_PHOTO_CACHE = "shared-photo-cache";
 
@@ -74,6 +74,7 @@ const CORE_ASSETS = [
   "./js/51-home-dashboard.js",
   "./js/52-customer-loyalty.js",
   "./js/53-loyalty-cards.js",
+  "./js/kart-widget.js",
   "./js/i18n.js",
   "./js/firebase-config.js",
   "./js/bulk-scan-config.js",
@@ -216,9 +217,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Sayfa gezintileri: ağ yoksa uygulama kabuğunu (index.html) ver
+  // Sayfa gezintileri: ağ yoksa uygulama kabuğunu (index.html) ver.
+  // Katalog ve müşteri kartı sayfaları ayrı sayfalardır: bunlara ASLA uygulama kabuğu verilmez
+  // (yoksa müşteri QR'ı okutunca işletme uygulamasının ana sayfasını görürdü).
   if (event.request.mode === "navigate") {
-    event.respondWith(networkFirst(event.request, "./index.html"));
+    const standalone = /\/(katalog|kart)\.html$/.test(url.pathname);
+    event.respondWith(networkFirst(event.request, standalone ? null : "./index.html"));
     return;
   }
 

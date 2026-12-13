@@ -26,7 +26,7 @@ import { DOC_LIMIT_BYTES, estimateDocBytes, sizeLevel, validateBackup } from "..
 import { applyTransfer, buildTransferRecord, checkTransfer, normalizeQty, productKey } from "../js/44-branch-transfer.js";
 import { branchNeeds, combineOrders, groupBySupplier, orderText, ordersCsv, recentPurchases } from "../js/45-combined-orders.js";
 import { buildHome, bizKey, roleKey } from "../js/51-home-dashboard.js";
-import { cardPayload, stampPlan, unstampPlan, visitStatus, visitSummary, waNumber } from "../js/53-loyalty-cards.js";
+import { cardPayload, claimsToday, decideClaim, findClaimSale, makeSaleCode, phoneKey, stampPlan, unstampPlan, visitStatus, visitSummary, waNumber } from "../js/53-loyalty-cards.js";
 import { MEMBER_QR_PREFIX, handleMemberScan, parseMemberQr, planRedemption, pointsForSale, pointsToReverse, reverseSaleLoyalty } from "../js/52-customer-loyalty.js";
 import { categoryFromBusiness, evaluateCandidate, rankCandidates, resolveCategory } from "../js/50-trend-system.js";
 import { activityFeed, branchSalesReport, chainSalesReport, feedCsv, periodRange, salesCsv, staffActivity } from "../js/46-chain-reports.js";
@@ -1652,6 +1652,55 @@ test("WhatsApp numarası normalleşir", () => {
   assert.strictEqual(waNumber("555 111 22 33"), "905551112233");
   assert.strictEqual(waNumber("+90 555 111 22 33"), "905551112233");
   assert.strictEqual(waNumber(""), "");
+});
+
+
+test("Fiş kodu: 6 hane, çakışmaz", () => {
+  const now = Date.now();
+  const code = makeSaleCode([], now, () => 0.5);
+  assert.match(code, /^[0-9]{6}$/);
+  const sales = [{ loyaltyCode: code, timestamp: new Date(now).toISOString() }];
+  const next = makeSaleCode(sales, now, (() => { let i = 0; return () => (i++ === 0 ? 0.5 : 0.1); })());
+  assert.notStrictEqual(next, code);
+});
+test("Fiş kodu: yalnız geçerli, kullanılmamış, 7 günden yeni satışla eşleşir", () => {
+  const now = new Date("2026-12-13T12:00:00Z").getTime();
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  const sales = [
+    { id: "a", loyaltyCode: "111111", timestamp: ago(1) },
+    { id: "b", loyaltyCode: "222222", timestamp: ago(1), loyaltyClaimedBy: "c1" },
+    { id: "c", loyaltyCode: "333333", timestamp: ago(9) },
+    { id: "d", loyaltyCode: "444444", timestamp: ago(1), cancelled: true }
+  ];
+  assert.strictEqual(findClaimSale(sales, "111 111", now).id, "a");
+  assert.strictEqual(findClaimSale(sales, "222222", now), null);
+  assert.strictEqual(findClaimSale(sales, "333333", now), null);
+  assert.strictEqual(findClaimSale(sales, "444444", now), null);
+  assert.strictEqual(findClaimSale(sales, "12345", now), null);
+});
+test("İstek kararı: kod, onay ve günlük sınır", () => {
+  const sale = { id: "a" };
+  assert.deepStrictEqual(decideClaim({ sale: null, customer: null, approveNew: true, todayCount: 0 }), { action: "reject", reason: "code" });
+  assert.deepStrictEqual(decideClaim({ sale, customer: null, approveNew: true, todayCount: 0 }), { action: "pending" });
+  assert.deepStrictEqual(decideClaim({ sale, customer: null, approveNew: false, todayCount: 0 }), { action: "apply", create: true });
+  assert.deepStrictEqual(decideClaim({ sale, customer: { id: "c" }, approveNew: true, todayCount: 3 }), { action: "reject", reason: "limit" });
+  assert.deepStrictEqual(decideClaim({ sale, customer: { id: "c" }, approveNew: true, todayCount: 2 }), { action: "apply" });
+});
+test("Günlük damga sayısı ve telefon eşleştirme", () => {
+  const today = new Date("2026-12-13T10:00:00Z");
+  const sales = [
+    { loyaltyClaimedBy: "c1", loyaltyClaimedAt: "2026-12-13T08:00:00Z" },
+    { loyaltyClaimedBy: "c1", loyaltyClaimedAt: "2026-12-12T08:00:00Z" },
+    { loyaltyClaimedBy: "c2", loyaltyClaimedAt: "2026-12-13T08:00:00Z" }
+  ];
+  assert.strictEqual(claimsToday(sales, "c1", today), 1);
+  assert.strictEqual(phoneKey("+90 555 111 22 33"), phoneKey("0555 111 22 33"));
+});
+test("Fiş damga kodunu basar", () => {
+  const doc = buildReceipt({ id: "x1", timestamp: new Date().toISOString(), items: [], total: 10, paymentType: "nakit", loyaltyCode: "482913" }, { lang: "tr" });
+  assert.ok(doc.some((l) => l.t === "text" && l.text === "482 913"));
+  const doc2 = buildReceipt({ id: "x2", timestamp: new Date().toISOString(), items: [], total: 10, paymentType: "nakit" }, { lang: "tr" });
+  assert.ok(!doc2.some((l) => l.t === "text" && /DAMGA/.test(l.text)));
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

@@ -494,6 +494,11 @@
           <input id="loyaltyRedeemInput" type="number" min="0" step="1" data-i18n-placeholder="loyaltyRedeemPh" placeholder="Kullanılacak puan" />
         </div>
 
+        <div id="lastSaleCode" class="last-sale-code" style="display:none;">
+          <div><small data-i18n="lastSaleCodeLabel">Son satışın damga kodu</small><strong id="lastSaleCodeValue"></strong></div>
+          <button type="button" class="btn btn-sm" id="lastSaleCodeHide" aria-label="x"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+
         <button id="completeSaleBtn" class="btn btn-primary btn-block">
           <i class="fa-solid fa-check" aria-hidden="true"></i> <span data-i18n="completeSaleBtn">Satışı tamamla</span>
         </button>
@@ -1274,6 +1279,10 @@
             <input id="loyaltyRewardValue" type="number" min="0" step="1" placeholder="0" />
             <label class="field-label" data-i18n="loyaltyStampMinLabel">Damga için asgari alışveriş tutarı (0 = yok)</label>
             <input id="loyaltyStampMin" type="number" min="0" step="1" placeholder="0" />
+          <label class="checkbox-row" style="margin-top:10px;">
+            <input id="loyaltyApproveNew" type="checkbox" />
+            <span data-i18n="loyaltyApproveNewLabel">Yeni üyeyi ben onaylayayım (damgalar otomatik işler)</span>
+          </label>
           </div>
           <div id="loyaltyPointsConfig" style="display:none;">
           <label class="field-label" data-i18n="loyaltyEarnRateLabel">Kaç TL harcamada 1 puan?</label>

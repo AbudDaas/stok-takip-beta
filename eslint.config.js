@@ -3,7 +3,7 @@
 module.exports = [
   {
     files: ["js/**/*.js"],
-    ignores: ["js/*-config.js", "js/i18n.js"],
+    ignores: ["js/*-config.js", "js/i18n.js", "js/kart-widget.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",

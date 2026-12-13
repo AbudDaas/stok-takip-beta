@@ -290,6 +290,7 @@ export function attachFirestoreListener() {
           state.loyaltyReward = data.loyaltyReward || "";
           state.loyaltyRewardValue = Number(data.loyaltyRewardValue) || 0;
           state.loyaltyStampMin = Number(data.loyaltyStampMin) || 0;
+          state.loyaltyApproveNew = data.loyaltyApproveNew !== false;
           state.giftCards = data.giftCards || [];
           state.scaleBarcodeEnabled = data.scaleBarcodeEnabled || false;
           state.scaleBarcodePrefix = data.scaleBarcodePrefix || "20";

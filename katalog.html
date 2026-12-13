@@ -14,6 +14,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-config.js"></script>
+  <script src="js/kart-widget.js"></script>
   <style>
     :root {
       --paper: #F7F1E4;
@@ -1202,6 +1203,33 @@
     } else {
       showAuthError("Sistem şu an kullanılamıyor, lütfen daha sonra tekrar dene.");
     }
+  </script>
+
+  <!-- DAMGA KARTI: katalogun içinde; giriş yapmadan da açılır (fiş kodu + ad + telefon) -->
+  <button id="kartFab" type="button" aria-label="Damga kartım" style="position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:1050;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;color:#fff;background:#B23A2E;box-shadow:0 6px 18px #0003;cursor:pointer;display:none;">🎁 Damga kartım</button>
+  <div id="kartSheet" style="position:fixed;inset:0;z-index:1100;background:#2a211b88;display:none;overflow-y:auto;padding:16px 14px calc(24px + env(safe-area-inset-bottom));">
+    <div style="max-width:440px;margin:0 auto;">
+      <button id="kartClose" type="button" aria-label="Kapat" style="display:block;margin:0 0 8px auto;border:0;border-radius:999px;background:#fffdf9;width:38px;height:38px;font-size:18px;cursor:pointer;">✕</button>
+      <div id="kartMount"></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var biz = q.get("id") || "";
+      if (!biz || typeof KartWidget === "undefined") return;
+      var fab = document.getElementById("kartFab"), sheet = document.getElementById("kartSheet"), mounted = false;
+      function openKart() {
+        if (!mounted) { KartWidget.mount(document.getElementById("kartMount"), { businessId: biz, cardId: q.get("c") || "" }); mounted = true; }
+        sheet.style.display = "block"; fab.style.display = "none";
+      }
+      function closeKart() { sheet.style.display = "none"; fab.style.display = "block"; }
+      fab.style.display = "block";
+      fab.addEventListener("click", openKart);
+      document.getElementById("kartClose").addEventListener("click", closeKart);
+      sheet.addEventListener("click", function (e) { if (e.target === sheet) closeKart(); });
+      if (q.get("kart") === "1" || q.get("c")) openKart();
+    })();
   </script>
 </body>
 </html>

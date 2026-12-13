@@ -438,6 +438,7 @@ document.getElementById("currencyConvertCheck").addEventListener("change", rende
 document.getElementById("addExchangeRateBtn").addEventListener("click", () => addExchangeRate(renderAll));
 document.getElementById("loyaltyToggle").addEventListener("change", (e) => toggleLoyalty(e.target.checked));
 document.getElementById("loyaltyMode").addEventListener("change", syncLoyaltyModeBlocks);
+document.getElementById("lastSaleCodeHide").addEventListener("click", () => { document.getElementById("lastSaleCode").style.display = "none"; });
 document.getElementById("saveLoyaltySettingsBtn").addEventListener("click", saveLoyaltySettings);
 document.getElementById("scaleBarcodeToggle").addEventListener("change", (e) => toggleScaleBarcodeEnabled(e.target.checked));
 document.getElementById("saveScaleBarcodeSettingsBtn").addEventListener("click", saveScaleBarcodeSettings);

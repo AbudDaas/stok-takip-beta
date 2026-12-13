@@ -13,7 +13,7 @@ import { adjustQty, findProductByCaseScan, findProductByScan, getDisplayName, pa
 import { measurePerf } from './22-perf-logger.js';
 import { clearVeresiyeCustomerSelection, selectVeresiyeCustomer } from './06-veresiye.js';
 import { handleMemberScan, planRedemption, pointsForSale } from './52-customer-loyalty.js';
-import { awardStamp, publishCard } from './53-loyalty-cards.js';
+import { awardStamp, makeSaleCode, publishCard } from './53-loyalty-cards.js';
 import { findGiftCardByCode, redeemGiftCard } from './23-giftcards.js';
 import { renderAll } from './20-navigation.js';
 
@@ -639,6 +639,18 @@ export function renderCart() {
     updateCashPreview(total);
   }
 
+/** Kasada, son satışın damga kodunu (varsa) büyük gösterir; sonraki satışa kadar durur. */
+export function showLastSaleCode(code) {
+    const box = document.getElementById("lastSaleCode");
+    if (!box) return;
+    if (!code) {
+      box.style.display = "none";
+      return;
+    }
+    document.getElementById("lastSaleCodeValue").textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+    box.style.display = "flex";
+  }
+
 export function setPaymentType(type) {
     state.selectedPaymentType = type;
     document.getElementById("payNakitBtn").classList.toggle("active", type === "nakit");
@@ -824,6 +836,11 @@ function completeSaleImpl() {
       }
       publishCard(pickedCustomer);
     }
+    // Müşteri kasada seçilmediyse: fişe/ekrana 6 haneli damga kodu (müşteri katalogdaki karttan girer).
+    if (state.loyaltyEnabled && state.loyaltyMode === "stamps" && state.selectedPaymentType !== "veresiye" && !newSale.loyaltyStamp && total >= (Number(state.loyaltyStampMin) || 0) && total > 0) {
+      newSale.loyaltyCode = makeSaleCode(state.sales.filter((x) => x !== newSale));
+    }
+    showLastSaleCode(newSale.loyaltyCode || "");
     if (giftCardCode) redeemGiftCard(giftCardCode, total);
     attemptSendToFiscalProvider(newSale);
     logAudit("Satış tamamlandı", `${formatTL(total)} (${saleItems.length} ürün)`);

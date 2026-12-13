@@ -55,9 +55,9 @@ export function isReceiptEnabled() {
 // ---------------- Fiş metinleri (arayüz dilinden bağımsız) ----------------
 
 const RC = {
-  tr: { receipt: "SATIŞ FİŞİ", no: "Fiş No", date: "Tarih", cashier: "Kasiyer", customer: "Müşteri", subtotal: "Ara toplam", discount: "İndirim", total: "TOPLAM", nakit: "Nakit", kart: "Kart", veresiye: "Veresiye", hediye: "Hediye kartı", received: "Alınan", change: "Para üstü", thanks: "Teşekkür ederiz", kg: "kg", test: "TEST FİŞİ", locale: "tr-TR" },
-  ar: { receipt: "إيصال بيع", no: "رقم الإيصال", date: "التاريخ", cashier: "الكاشير", customer: "الزبون", subtotal: "المجموع الفرعي", discount: "الخصم", total: "الإجمالي", nakit: "نقداً", kart: "بطاقة", veresiye: "دين", hediye: "بطاقة هدية", received: "المستلم", change: "الباقي", thanks: "شكراً لزيارتكم", kg: "كغ", test: "إيصال تجريبي", locale: "ar-SY-u-nu-latn" },
-  en: { receipt: "SALES RECEIPT", no: "Receipt No", date: "Date", cashier: "Cashier", customer: "Customer", subtotal: "Subtotal", discount: "Discount", total: "TOTAL", nakit: "Cash", kart: "Card", veresiye: "On credit", hediye: "Gift card", received: "Received", change: "Change", thanks: "Thank you", kg: "kg", test: "TEST RECEIPT", locale: "en-GB" }
+  tr: { receipt: "SATIŞ FİŞİ", no: "Fiş No", date: "Tarih", cashier: "Kasiyer", customer: "Müşteri", subtotal: "Ara toplam", discount: "İndirim", total: "TOPLAM", nakit: "Nakit", kart: "Kart", veresiye: "Veresiye", hediye: "Hediye kartı", received: "Alınan", change: "Para üstü", thanks: "Teşekkür ederiz", stampCode: "DAMGA KODU", stampHint: "Katalogdaki karttan bu kodu gir, damgan işlensin", kg: "kg", test: "TEST FİŞİ", locale: "tr-TR" },
+  ar: { receipt: "إيصال بيع", no: "رقم الإيصال", date: "التاريخ", cashier: "الكاشير", customer: "الزبون", subtotal: "المجموع الفرعي", discount: "الخصم", total: "الإجمالي", nakit: "نقداً", kart: "بطاقة", veresiye: "دين", hediye: "بطاقة هدية", received: "المستلم", change: "الباقي", thanks: "شكراً لزيارتكم", stampCode: "رمز الختم", stampHint: "أدخل هذا الرمز في بطاقتك بالكتالوج ليُسجَّل ختمك", kg: "كغ", test: "إيصال تجريبي", locale: "ar-SY-u-nu-latn" },
+  en: { receipt: "SALES RECEIPT", no: "Receipt No", date: "Date", cashier: "Cashier", customer: "Customer", subtotal: "Subtotal", discount: "Discount", total: "TOTAL", nakit: "Cash", kart: "Card", veresiye: "On credit", hediye: "Gift card", received: "Received", change: "Change", thanks: "Thank you", stampCode: "STAMP CODE", stampHint: "Enter this code on your card in the catalog to get your stamp", kg: "kg", test: "TEST RECEIPT", locale: "en-GB" }
 };
 
 export function resolveReceiptLang(cfg) {
@@ -106,6 +106,13 @@ export function buildReceipt(sale, { lang = "tr", shopName = "", headerExtra = "
     if (Number(sale.changeGiven) > 0) doc.push({ t: "kv", k: L.change, v: money(sale.changeGiven) });
   }
   doc.push({ t: "rule" });
+  if (sale.loyaltyCode) {
+    const c = String(sale.loyaltyCode);
+    doc.push({ t: "text", text: L.stampCode, align: "center" });
+    doc.push({ t: "text", text: `${c.slice(0, 3)} ${c.slice(3)}`, align: "center", bold: true });
+    doc.push({ t: "text", text: L.stampHint, align: "center" });
+    doc.push({ t: "rule" });
+  }
   doc.push({ t: "text", text: footer || L.thanks, align: "center" });
   return doc;
 }

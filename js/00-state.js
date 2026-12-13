@@ -38,6 +38,7 @@ state.loyaltyStampGoal = 5;
 state.loyaltyReward = "";
 state.loyaltyRewardValue = 0;
 state.loyaltyStampMin = 0;
+state.loyaltyApproveNew = true;
 state.giftCards = [];
 state.scaleBarcodeEnabled = false;
 state.scaleBarcodePrefix = "20";

@@ -7,156 +7,19 @@
 <title>Damga Kartım</title>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="js/firebase-config.js"></script>
+<script src="js/kart-widget.js"></script>
 <style>
-  :root{--bg:#F6F2EB;--card:#FFFDF9;--ink:#2A211B;--soft:#6B5E54;--line:#E6DDD0;--accent:#A9553A;--sage:#4F8A63;--sand:#D9A441;}
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Arial,sans-serif;padding:18px 16px calc(24px + env(safe-area-inset-bottom));overflow-x:hidden}
-  main{max-width:440px;margin:0 auto}
-  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
-  .brand{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:22px;font-weight:700;overflow-wrap:anywhere}
-  .lang{display:flex;gap:2px;background:#0000000d;border-radius:999px;padding:2px}
-  .lang button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:700;color:var(--soft);padding:5px 10px;border-radius:999px;cursor:pointer}
-  .lang button.on{background:var(--accent);color:#fff}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:0 3px 14px #3c28191a}
-  h1{font-size:20px;margin:0 0 6px}
-  p{margin:0 0 12px;line-height:1.5}
-  .soft{color:var(--soft);font-size:14px}
-  label{display:block;font-size:13px;font-weight:700;color:var(--soft);margin:12px 0 5px}
-  input{width:100%;font:inherit;font-size:16px;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink)}
-  input:focus{outline:3px solid #d9a44188;border-color:var(--accent)}
-  button.go{width:100%;margin-top:16px;font:inherit;font-size:16px;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:14px;padding:14px;cursor:pointer}
-  button.go:disabled{opacity:.6}
-  .err{color:#B3312B;font-size:14px;margin-top:10px;min-height:18px}
-  .stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
-  .st{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:20px;color:transparent;background:#fff}
-  .st.on{border:2px solid var(--accent);background:var(--accent);color:#fff;animation:pop .35s ease}
-  @keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
-  .gift{background:#4f8a631f;border:1.5px solid var(--sage);color:#2F6A45;border-radius:16px;padding:12px 14px;font-weight:700;margin:6px 0 14px}
-  .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-  .meta div{background:var(--bg);border-radius:14px;padding:10px 12px}
-  .meta b{display:block;font-size:18px}
-  .meta span{font-size:12px;color:var(--soft)}
-  #qr{display:flex;justify-content:center;margin:10px 0 6px}
-  .tip{font-size:13px;color:var(--soft);background:var(--bg);border-radius:14px;padding:12px 14px;margin-top:14px}
-  .center{text-align:center}
-  [hidden]{display:none!important}
-  html[dir=rtl] body{direction:rtl}
-  @media (prefers-reduced-motion:reduce){.st.on{animation:none}}
+  body{margin:0;min-height:100vh;background:#F6F2EB;padding:18px 16px calc(24px + env(safe-area-inset-bottom));overflow-x:hidden}
+  #app{max-width:440px;margin:0 auto}
 </style>
 </head>
 <body>
-<main>
-  <div class="top"><div class="brand" id="brand">Damga Kartım</div>
-    <div class="lang"><button data-l="tr" class="on">TR</button><button data-l="ar">AR</button></div></div>
-
-  <section id="vEmpty" class="card center" hidden><h1 data-t="emptyT"></h1><p class="soft" data-t="emptyP"></p></section>
-
-  <section id="vJoin" class="card" hidden>
-    <h1 data-t="joinT"></h1><p class="soft" data-t="joinP"></p>
-    <label for="fName" data-t="name"></label><input id="fName" maxlength="60" autocomplete="name" />
-    <label for="fPhone" data-t="phone"></label><input id="fPhone" maxlength="20" inputmode="tel" autocomplete="tel" />
-    <div class="err" id="jErr"></div>
-    <button class="go" id="jBtn" data-t="joinBtn"></button>
-  </section>
-
-  <section id="vPending" class="card center" hidden><h1 data-t="pendT"></h1><p class="soft" data-t="pendP"></p></section>
-  <section id="vMissing" class="card center" hidden><h1 data-t="missT"></h1><p class="soft" data-t="missP"></p></section>
-
-  <section id="vCard" class="card" hidden>
-    <h1 id="cName"></h1>
-    <p class="soft" id="cProgress"></p>
-    <div class="stamps" id="stamps"></div>
-    <div class="gift" id="gift" hidden></div>
-    <p class="soft" id="cReward"></p>
-    <div class="meta"><div><b id="mVisits">0</b><span data-t="visits"></span></div><div><b id="mLast">—</b><span data-t="last"></span></div></div>
-    <p class="soft center" data-t="qrHint"></p>
-    <div id="qr"></div>
-    <div class="tip" data-t="tip"></div>
-  </section>
-</main>
+<div id="app"></div>
 <script>
-(function(){
-  var T={
-    tr:{emptyT:"Kasadaki QR'ı okut",emptyP:"Bu sayfa, işletmenin kasasındaki QR kodu okutarak açılır.",joinT:"Damga kartını aç",joinP:"Adını ve telefonunu bir kez yaz. Kartın hemen açılır; her alışverişte damga biriktirirsin, kasada telefonunun son 4 hanesini söylemen yeter.",name:"Adın",phone:"Telefon",joinBtn:"Kartımı oluştur",pendT:"Kartın hazırlanıyor…",pendP:"İsteğin işletmeye ulaştı. Birkaç saniye içinde bu sayfa kendiliğinden kartını gösterir. Açılmazsa kasadaki kişiye haber ver.",missT:"Kart bulunamadı",missP:"Bağlantı eksik ya da kart silinmiş. İşletmeden yeni bağlantı iste.",visits:"alışveriş",last:"son gelişin",qrHint:"Kasada bu QR'ı okut, damgan işlensin.",tip:"İpucu: tarayıcı menüsünden “Ana ekrana ekle” de, kartın bir uygulama gibi tek dokunuşla açılsın.",errName:"Adını yaz.",errPhone:"Geçerli bir telefon yaz.",errNet:"Gönderilemedi. İnternetini kontrol edip tekrar dene.",of:"damga",giftT:"🎁 Hediyen hazır! Kasada göster.",rewardAt:"{n} damgada: {r}",rewardGeneric:"{n} damgada hediye kazanırsın.",days:"gün önce",today:"bugün",never:"—",left:"{k} damga sonra hediye"},
-    ar:{emptyT:"امسح الرمز عند الصندوق",emptyP:"تُفتح هذه الصفحة عند مسح رمز QR الموجود عند صندوق المتجر.",joinT:"افتح بطاقة الأختام",joinP:"اكتب اسمك ورقم هاتفك. عند موافقة المتجر تظهر بطاقتك هنا، وتجمع ختماً مع كل عملية شراء.",name:"اسمك",phone:"الهاتف",joinBtn:"أنشئ بطاقتي",pendT:"جارٍ تجهيز بطاقتك…",pendP:"وصل طلبك إلى المتجر. خلال ثوانٍ تعرض الصفحة بطاقتك تلقائياً. إن لم تظهر أخبر الموظف عند الصندوق.",missT:"البطاقة غير موجودة",missP:"الرابط ناقص أو حُذفت البطاقة. اطلب رابطاً جديداً من المتجر.",visits:"زيارة",last:"آخر زيارة",qrHint:"امسح هذا الرمز عند الصندوق ليُسجَّل ختمك.",tip:"نصيحة: من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» لتفتح البطاقة بلمسة واحدة.",errName:"اكتب اسمك.",errPhone:"اكتب رقم هاتف صحيحاً.",errNet:"تعذّر الإرسال. تحقق من الإنترنت وحاول مجدداً.",of:"ختم",giftT:"🎁 هديتك جاهزة! أرِها للكاشير.",rewardAt:"عند {n} أختام: {r}",rewardGeneric:"تربح هدية عند {n} أختام.",days:"يوم مضى",today:"اليوم",never:"—",left:"باقي {k} للهدية"}
-  };
-  var lang=localStorage.getItem("kart.lang")||"tr"; if(!T[lang])lang="tr";
-  var $=function(id){return document.getElementById(id)};
-  var q=new URLSearchParams(location.search);
-  var data=null, state="empty", unsub=null;
-
-  function tt(k){return T[lang][k]||k}
-  function applyLang(){
-    document.documentElement.lang=lang; document.documentElement.dir=lang==="ar"?"rtl":"ltr";
-    document.querySelectorAll("[data-t]").forEach(function(e){e.textContent=tt(e.dataset.t)});
-    document.querySelectorAll(".lang button").forEach(function(b){b.classList.toggle("on",b.dataset.l===lang)});
-    if(data)paint();
-  }
-  document.querySelectorAll(".lang button").forEach(function(b){b.addEventListener("click",function(){lang=b.dataset.l;try{localStorage.setItem("kart.lang",lang)}catch(e){}applyLang()})});
-
-  function show(id){["vEmpty","vJoin","vPending","vMissing","vCard"].forEach(function(v){$(v).hidden=(v!==id)})}
-  function store(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
-  function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
-
-  var db=null;
-  function initDb(){
-    if(db)return db;
-    if(typeof firebase==="undefined"||typeof firebaseConfig==="undefined")return null;
-    var app=firebase.apps.length?firebase.app():firebase.initializeApp(firebaseConfig);
-    db=app.firestore(); return db;
-  }
-
-  function watch(cardId){
-    if(unsub){unsub();unsub=null}
-    var d=initDb(); if(!d){show("vMissing");return}
-    unsub=d.collection("loyaltyCards").doc(cardId).onSnapshot(function(s){
-      if(s.exists){data=s.data();store("kart.card",cardId);paint()}
-      else if(load("kart.join")===cardId){data=null;show("vPending")}
-      else{data=null;show("vMissing")}
-    },function(){ if(load("kart.join")===cardId)show("vPending"); else show("vMissing") });
-  }
-
-  function paint(){
-    var d=data; if(!d)return;
-    if(/^#[0-9a-fA-F]{6}$/.test(d.brandColor||"")){document.documentElement.style.setProperty("--accent",d.brandColor)}
-    var shop=d.shopName||q.get("n")||""; if(shop){$("brand").textContent=shop;document.title=shop}
-    $("cName").textContent=d.name||"";
-    var goal=Math.max(1,Math.min(20,Number(d.goal)||5)), n=Number(d.stamps)||0;
-    $("cProgress").textContent=n+" / "+goal+" "+tt("of")+" · "+tt("left").replace("{k}",String(Math.max(0,goal-n)));
-    var box=$("stamps"); box.innerHTML="";
-    box.style.gridTemplateColumns="repeat("+(goal>10?7:5)+",1fr)";
-    for(var i=0;i<goal;i++){var s=document.createElement("div");s.className="st"+(i<n?" on":"");s.textContent="✓";box.appendChild(s)}
-    var g=$("gift"); if((Number(d.rewards)||0)>0){g.hidden=false;g.textContent=tt("giftT")+(d.rewards>1?" ×"+d.rewards:"")}else g.hidden=true;
-    $("cReward").textContent=d.rewardText?tt("rewardAt").replace("{n}",goal).replace("{r}",d.rewardText):tt("rewardGeneric").replace("{n}",goal);
-    $("mVisits").textContent=String(Number(d.visits)||0);
-    var last=d.lastVisit?Math.max(0,Math.floor((Date.now()-new Date(d.lastVisit).getTime())/86400000)):null;
-    $("mLast").textContent=last===null?tt("never"):(last===0?tt("today"):last+" "+tt("days"));
-    var qr=$("qr"); qr.innerHTML="";
-    if(typeof QRCode!=="undefined"&&d.customerId)new QRCode(qr,{text:"BAKKAL-MEMBER|"+d.customerId,width:200,height:200,correctLevel:QRCode.CorrectLevel.M});
-    show("vCard");
-  }
-
-  $("jBtn").addEventListener("click",function(){
-    var name=$("fName").value.trim(), phone=$("fPhone").value.trim();
-    $("jErr").textContent="";
-    if(!name){$("jErr").textContent=tt("errName");return}
-    if(phone.replace(/\D/g,"").length<7){$("jErr").textContent=tt("errPhone");return}
-    var d=initDb(); if(!d){$("jErr").textContent=tt("errNet");return}
-    $("jBtn").disabled=true;
-    d.collection("loyaltyJoins").add({businessId:q.get("b"),name:name,phone:phone,createdAt:new Date().toISOString()}).then(function(ref){
-      store("kart.join",ref.id); show("vPending"); watch(ref.id);
-    }).catch(function(){$("jErr").textContent=tt("errNet");$("jBtn").disabled=false});
-  });
-
-  var c=q.get("c")||load("kart.card")||load("kart.join");
-  applyLang();
-  if(q.get("c")){store("kart.card",q.get("c"));watch(q.get("c"))}
-  else if(q.get("b")&&!load("kart.join")&&!load("kart.card")){show("vJoin")}
-  else if(c){watch(c)}
-  else show("vEmpty");
-})();
+  // Doğrudan kart bağlantısı (kart.html?c=...&b=...). Katalog içindeki kart da aynı pencereyi kullanır.
+  var q = new URLSearchParams(location.search);
+  KartWidget.mount(document.getElementById("app"), { businessId: q.get("b") || q.get("id") || "", cardId: q.get("c") || "" });
 </script>
 </body>
 </html>
