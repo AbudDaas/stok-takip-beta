@@ -156,14 +156,18 @@ export function renderVeresiyeCustomerResults(query) {
     const resultsEl = document.getElementById("veresiyeCustomerResults");
     if (!resultsEl) return;
     const q = (query || "").toLowerCase().trim();
-    const matches = q ? state.customers.filter((c) => c.name.toLowerCase().includes(q)) : state.customers;
+    const digits = q.replace(/\D/g, "");
+    // Ada göre ya da telefonun herhangi bir kısmına (örn. son 4 hane) göre bul.
+    const matches = q
+      ? state.customers.filter((c) => c.name.toLowerCase().includes(q) || (digits.length >= 3 && String(c.phone || "").replace(/\D/g, "").includes(digits)))
+      : state.customers;
 
     if (!matches.length) {
       resultsEl.innerHTML = `<p class="searchable-result-empty">${state.t("noMatchingCustomers")}</p>`;
     } else {
       resultsEl.innerHTML = matches
         .slice(0, 8)
-        .map((c) => `<div class="searchable-result-row" data-id="${c.id}">${escapeHtml(c.name)}</div>`)
+        .map((c) => `<div class="searchable-result-row" data-id="${c.id}">${escapeHtml(c.name)}${c.phone ? ` <small style="color:var(--text-muted)">· ${escapeHtml(String(c.phone).replace(/\D/g, "").slice(-4))}</small>` : ""}</div>`)
         .join("");
       resultsEl.querySelectorAll(".searchable-result-row").forEach((row) => {
         row.addEventListener("click", () => selectVeresiyeCustomer(row.dataset.id));

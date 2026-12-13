@@ -184,6 +184,43 @@ export function copyText(text, okMsg) {
 /* ---------------- Katılma istekleri ---------------- */
 let joins = [];
 let lastFetch = 0;
+let unsubJoins = null;
+let watchedBiz = null;
+let autoBusy = false;
+
+/**
+ * Katılma isteklerini canlı izler. Sadakat açıksa istek GELİR GELMEZ otomatik onaylanır
+ * (müşteri kartı birkaç saniyede açılır); kapalıysa listede bekler. Uygulama açık değilken gelen
+ * istek, uygulama açılınca işlenir.
+ */
+export function watchJoins() {
+  if (!state.db || !bizId() || watchedBiz === bizId()) return;
+  if (unsubJoins) unsubJoins();
+  watchedBiz = bizId();
+  unsubJoins = state.db
+    .collection("loyaltyJoins")
+    .where("businessId", "==", watchedBiz)
+    .onSnapshot(
+      (snap) => {
+        joins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderJoinRequests();
+        autoApproveJoins();
+      },
+      () => {
+        watchedBiz = null;
+      }
+    );
+}
+
+async function autoApproveJoins() {
+  if (autoBusy || !state.loyaltyEnabled) return;
+  autoBusy = true;
+  try {
+    for (const j of [...joins]) await approveJoin(j.id, true);
+  } finally {
+    autoBusy = false;
+  }
+}
 
 export async function loadJoinRequests(force) {
   if (!state.db || !bizId()) return;
@@ -218,7 +255,7 @@ export function renderJoinRequests() {
   box.querySelectorAll("[data-join-no]").forEach((b) => b.addEventListener("click", () => rejectJoin(b.dataset.joinNo)));
 }
 
-export async function approveJoin(id) {
+export async function approveJoin(id, silent) {
   const j = joins.find((x) => x.id === id);
   if (!j) return;
   const digits = String(j.phone || "").replace(/\D/g, "").slice(-10);
@@ -237,7 +274,7 @@ export async function approveJoin(id) {
   }
   joins = joins.filter((x) => x.id !== id);
   save();
-  showToast(state.t("loyaltyJoinApproved"), "success");
+  if (!silent) showToast(state.t("loyaltyJoinApproved"), "success");
   import("./20-navigation.js").then((m) => m.renderAll());
 }
 
