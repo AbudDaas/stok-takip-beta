@@ -285,6 +285,11 @@ export function attachFirestoreListener() {
           state.exchangeRates = data.exchangeRates || [];
           state.loyaltyEarnRate = data.loyaltyEarnRate || 10;
           state.loyaltyRedeemRate = data.loyaltyRedeemRate || 10;
+          state.loyaltyMode = data.loyaltyMode || (data.loyaltyEnabled ? "points" : "stamps");
+          state.loyaltyStampGoal = data.loyaltyStampGoal || 5;
+          state.loyaltyReward = data.loyaltyReward || "";
+          state.loyaltyRewardValue = Number(data.loyaltyRewardValue) || 0;
+          state.loyaltyStampMin = Number(data.loyaltyStampMin) || 0;
           state.giftCards = data.giftCards || [];
           state.scaleBarcodeEnabled = data.scaleBarcodeEnabled || false;
           state.scaleBarcodePrefix = data.scaleBarcodePrefix || "20";

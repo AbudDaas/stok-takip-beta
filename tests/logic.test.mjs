@@ -26,6 +26,7 @@ import { DOC_LIMIT_BYTES, estimateDocBytes, sizeLevel, validateBackup } from "..
 import { applyTransfer, buildTransferRecord, checkTransfer, normalizeQty, productKey } from "../js/44-branch-transfer.js";
 import { branchNeeds, combineOrders, groupBySupplier, orderText, ordersCsv, recentPurchases } from "../js/45-combined-orders.js";
 import { buildHome, bizKey, roleKey } from "../js/51-home-dashboard.js";
+import { cardPayload, stampPlan, unstampPlan, visitStatus, visitSummary, waNumber } from "../js/53-loyalty-cards.js";
 import { MEMBER_QR_PREFIX, handleMemberScan, parseMemberQr, planRedemption, pointsForSale, pointsToReverse, reverseSaleLoyalty } from "../js/52-customer-loyalty.js";
 import { categoryFromBusiness, evaluateCandidate, rankCandidates, resolveCategory } from "../js/50-trend-system.js";
 import { activityFeed, branchSalesReport, chainSalesReport, feedCsv, periodRange, salesCsv, staffActivity } from "../js/46-chain-reports.js";
@@ -1607,6 +1608,50 @@ test("Sadakat: kasada üye QR müşteriyi seçer", () => {
   assert.strictEqual(picked, null);
   assert.strictEqual(handleMemberScan(MEMBER_QR_PREFIX + "c1", (id) => (picked = id)).name, "Ayşe");
   assert.strictEqual(picked, "c1");
+});
+
+
+test("Damga: hedefe ulaşınca hediye hakkı doğar ve damga sıfırlanır", () => {
+  assert.deepStrictEqual(stampPlan(0, 0, 5), { stamps: 1, rewards: 0, granted: false });
+  assert.deepStrictEqual(stampPlan(4, 0, 5), { stamps: 0, rewards: 1, granted: true });
+  assert.deepStrictEqual(stampPlan(4, 2, 5), { stamps: 0, rewards: 3, granted: true });
+  assert.deepStrictEqual(stampPlan(undefined, undefined, 0), { stamps: 1, rewards: 0, granted: false }); // geçersiz hedef → 5
+  assert.deepStrictEqual(stampPlan(0, 0, 1), { stamps: 0, rewards: 1, granted: true }); // hedef 1: her alışveriş hediye
+});
+test("Damga: iptal damgayı ve hediyeyi geri alır", () => {
+  assert.deepStrictEqual(unstampPlan(3, 0, 5, { loyaltyStamp: true }), { stamps: 2, rewards: 0 });
+  assert.deepStrictEqual(unstampPlan(0, 1, 5, { loyaltyStamp: true, loyaltyRewardGranted: true }), { stamps: 4, rewards: 0 });
+  assert.deepStrictEqual(unstampPlan(2, 0, 5, { loyaltyStamp: true, loyaltyRewardUsed: true }), { stamps: 1, rewards: 1 });
+  assert.deepStrictEqual(unstampPlan(0, 0, 5, { loyaltyStamp: true }), { stamps: 0, rewards: 0 });
+});
+test("Ziyaret durumu: aktif / uyuyan / kayıp", () => {
+  const now = new Date("2026-12-13T12:00:00Z").getTime();
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  assert.strictEqual(visitStatus(null, now).key, "never");
+  assert.strictEqual(visitStatus(ago(3), now).key, "active");
+  assert.strictEqual(visitStatus(ago(20), now).key, "sleeping");
+  assert.strictEqual(visitStatus(ago(45), now).key, "lost");
+  assert.strictEqual(visitStatus(ago(0), now).days, 0);
+});
+test("Ziyaret özeti ve kart belgesi telefon içermez", () => {
+  const sales = [
+    { customerId: "c1", timestamp: "2026-12-01T10:00:00Z" },
+    { customerId: "c1", timestamp: "2026-12-10T10:00:00Z" },
+    { customerId: "c2", timestamp: "2026-12-11T10:00:00Z" }
+  ];
+  assert.deepStrictEqual(visitSummary("c1", sales), { count: 2, last: "2026-12-10T10:00:00Z" });
+  const p = cardPayload({ id: "c1", name: "Ayşe", phone: "0555", stamps: 3, rewards: 1 }, { sales, businessId: "b1", shopName: "Bakkal", goal: 5, rewardText: "Çay" });
+  assert.strictEqual(p.visits, 2);
+  assert.strictEqual(p.stamps, 3);
+  assert.strictEqual(p.goal, 5);
+  assert.ok(!("phone" in p));
+  assert.deepStrictEqual(Object.keys(p).sort(), ["brandColor","businessId","customerId","goal","lastVisit","name","rewardText","rewards","shopName","stamps","updatedAt","visits"]);
+});
+test("WhatsApp numarası normalleşir", () => {
+  assert.strictEqual(waNumber("0555 111 22 33"), "905551112233");
+  assert.strictEqual(waNumber("555 111 22 33"), "905551112233");
+  assert.strictEqual(waNumber("+90 555 111 22 33"), "905551112233");
+  assert.strictEqual(waNumber(""), "");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

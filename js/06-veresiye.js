@@ -180,9 +180,10 @@ export function selectVeresiyeCustomer(id) {
     document.getElementById("veresiyeCustomerSearch").value = c.name;
     document.getElementById("veresiyeCustomerResults").classList.remove("show");
 
+    refreshStampRow(c);
     const redeemRow = document.getElementById("loyaltyRedeemRow");
     if (redeemRow) {
-      if (state.loyaltyEnabled && (c.loyaltyPoints || 0) > 0) {
+      if (state.loyaltyEnabled && state.loyaltyMode === "points" && (c.loyaltyPoints || 0) > 0) {
         redeemRow.style.display = "flex";
         document.getElementById("loyaltyPointsAvailable").textContent = `⭐ ${c.loyaltyPoints} ${state.t("loyaltyPointsAvailableLabel")}`;
       } else {
@@ -191,7 +192,29 @@ export function selectVeresiyeCustomer(id) {
     }
   }
 
+/** Damga kartı modu: seçili müşterinin ilerlemesini ve (varsa) hediye hakkını gösterir. */
+export function refreshStampRow(c) {
+    const row = document.getElementById("loyaltyStampRow");
+    if (!row) return;
+    const on = Boolean(c) && state.loyaltyEnabled && state.loyaltyMode === "stamps";
+    row.style.display = on ? "block" : "none";
+    const useBox = document.getElementById("loyaltyRewardUse");
+    if (useBox) useBox.checked = false;
+    const rewardRow = document.getElementById("loyaltyRewardLabelRow");
+    if (!on) {
+      if (rewardRow) rewardRow.style.display = "none";
+      return;
+    }
+    const goal = state.loyaltyStampGoal || 5;
+    document.getElementById("loyaltyStampInfo").textContent = `⭐ ${c.stamps || 0}/${goal} ${state.t("loyaltyStampShort")}`;
+    const rewards = Number(c.rewards) || 0;
+    if (rewardRow) rewardRow.style.display = rewards > 0 ? "flex" : "none";
+    const txt = document.getElementById("loyaltyRewardUseText");
+    if (txt) txt.textContent = `🎁 ${state.t("loyaltyRewardUse")}${state.loyaltyReward ? ": " + state.loyaltyReward : ""} (${rewards})`;
+  }
+
 export function clearVeresiyeCustomerSelection() {
+    refreshStampRow(null);
     state.selectedVeresiyeCustomerId = null;
     const idInput = document.getElementById("veresiyeCustomerSelectedId");
     const searchInput = document.getElementById("veresiyeCustomerSearch");

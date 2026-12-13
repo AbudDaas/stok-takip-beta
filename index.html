@@ -481,6 +481,14 @@
         </div>
         <p id="giftCardBalanceInfo" class="card-subtitle" style="display:none;margin-top:0;"></p>
 
+        <div id="loyaltyStampRow" class="form-row" style="display:none;">
+          <p class="card-subtitle" id="loyaltyStampInfo" style="margin:0 0 6px;"></p>
+          <label class="checkbox-row" id="loyaltyRewardLabelRow" style="display:none;">
+            <input id="loyaltyRewardUse" type="checkbox" />
+            <span id="loyaltyRewardUseText"></span>
+          </label>
+        </div>
+
         <div id="loyaltyRedeemRow" class="form-row two-col" style="display:none;">
           <p class="card-subtitle" id="loyaltyPointsAvailable" style="margin:0;"></p>
           <input id="loyaltyRedeemInput" type="number" min="0" step="1" data-i18n-placeholder="loyaltyRedeemPh" placeholder="Kullanılacak puan" />
@@ -1252,10 +1260,27 @@
           <span data-i18n="loyaltyEnableLabel">Sadakat programını aktif et</span>
         </label>
         <div id="loyaltyConfig" style="display:none; margin-top:10px;">
+          <label class="field-label" for="loyaltyMode" data-i18n="loyaltyModeLabel">Sadakat türü</label>
+          <select id="loyaltyMode">
+            <option value="stamps" data-i18n="loyaltyModeStamps">Damga kartı (5 alışverişe hediye)</option>
+            <option value="points" data-i18n="loyaltyModePoints">Puan (harcamaya göre)</option>
+          </select>
+          <div id="loyaltyStampConfig">
+            <label class="field-label" data-i18n="loyaltyStampGoalLabel">Kaç damgada hediye?</label>
+            <input id="loyaltyStampGoal" type="number" min="1" step="1" placeholder="Örn. 5" />
+            <label class="field-label" data-i18n="loyaltyRewardLabel">Hediye ne? (kartta görünür)</label>
+            <input id="loyaltyReward" type="text" maxlength="60" placeholder="Örn. 1 çay hediye" />
+            <label class="field-label" data-i18n="loyaltyRewardValueLabel">Hediye indirim tutarı (0 = elle verilir)</label>
+            <input id="loyaltyRewardValue" type="number" min="0" step="1" placeholder="0" />
+            <label class="field-label" data-i18n="loyaltyStampMinLabel">Damga için asgari alışveriş tutarı (0 = yok)</label>
+            <input id="loyaltyStampMin" type="number" min="0" step="1" placeholder="0" />
+          </div>
+          <div id="loyaltyPointsConfig" style="display:none;">
           <label class="field-label" data-i18n="loyaltyEarnRateLabel">Kaç TL harcamada 1 puan?</label>
           <input id="loyaltyEarnRate" type="number" min="1" step="1" placeholder="Örn. 10" />
           <label class="field-label" data-i18n="loyaltyRedeemRateLabel">Kaç puan 1 TL indirime denk gelsin?</label>
           <input id="loyaltyRedeemRate" type="number" min="1" step="1" placeholder="Örn. 10" />
+          </div>
           <button id="saveLoyaltySettingsBtn" class="btn btn-primary btn-block" style="margin-top:8px;">
             <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> <span data-i18n="saveBtn">Kaydet</span>
           </button>
@@ -2157,6 +2182,7 @@
       <h3 id="customerQrName"></h3>
       <p id="customerQrHint"></p>
       <div id="customerQrCode"></div>
+      <div id="customerQrActions" class="cloy-actions"></div>
       <p id="customerQrCodeValue"></p>
       <button id="closeCustomerQrBtn" type="button" class="btn btn-block">Kapat</button>
     </div>

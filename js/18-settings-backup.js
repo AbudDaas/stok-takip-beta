@@ -347,13 +347,18 @@ export function toggleLoyalty(checked) {
   }
 
 export function saveLoyaltySettings() {
+    state.loyaltyMode = document.getElementById("loyaltyMode").value === "points" ? "points" : "stamps";
+    state.loyaltyStampGoal = Math.max(1, Math.floor(Number(document.getElementById("loyaltyStampGoal").value) || 5));
+    state.loyaltyReward = document.getElementById("loyaltyReward").value.trim();
+    state.loyaltyRewardValue = Math.max(0, Number(document.getElementById("loyaltyRewardValue").value) || 0);
+    state.loyaltyStampMin = Math.max(0, Number(document.getElementById("loyaltyStampMin").value) || 0);
     const earnRate = Number(document.getElementById("loyaltyEarnRate").value) || 10;
     const redeemRate = Number(document.getElementById("loyaltyRedeemRate").value) || 10;
     state.loyaltyEarnRate = earnRate;
     state.loyaltyRedeemRate = redeemRate;
     const targetRef = state.originalDocRef || state.docRef;
     if (targetRef) {
-      targetRef.set({ loyaltyEarnRate: earnRate, loyaltyRedeemRate: redeemRate }, { merge: true }).catch((e) => console.error("Sadakat ayarları kaydedilemedi", e));
+      targetRef.set({ loyaltyEarnRate: earnRate, loyaltyRedeemRate: redeemRate, loyaltyMode: state.loyaltyMode, loyaltyStampGoal: state.loyaltyStampGoal, loyaltyReward: state.loyaltyReward, loyaltyRewardValue: state.loyaltyRewardValue, loyaltyStampMin: state.loyaltyStampMin }, { merge: true }).catch((e) => console.error("Sadakat ayarları kaydedilemedi", e));
     }
     showToast(state.t("loyaltySettingsSaved"), "success");
   }
@@ -366,6 +371,18 @@ export function renderLoyaltySettings() {
     document.getElementById("loyaltyConfig").style.display = state.loyaltyEnabled ? "block" : "none";
     document.getElementById("loyaltyEarnRate").value = state.loyaltyEarnRate || 10;
     document.getElementById("loyaltyRedeemRate").value = state.loyaltyRedeemRate || 10;
+    document.getElementById("loyaltyMode").value = state.loyaltyMode === "points" ? "points" : "stamps";
+    document.getElementById("loyaltyStampGoal").value = state.loyaltyStampGoal || 5;
+    document.getElementById("loyaltyReward").value = state.loyaltyReward || "";
+    document.getElementById("loyaltyRewardValue").value = state.loyaltyRewardValue || 0;
+    document.getElementById("loyaltyStampMin").value = state.loyaltyStampMin || 0;
+    syncLoyaltyModeBlocks();
+  }
+
+export function syncLoyaltyModeBlocks() {
+    const stamps = document.getElementById("loyaltyMode").value !== "points";
+    document.getElementById("loyaltyStampConfig").style.display = stamps ? "block" : "none";
+    document.getElementById("loyaltyPointsConfig").style.display = stamps ? "none" : "block";
   }
 
 export function toggleScaleBarcodeEnabled(checked) {

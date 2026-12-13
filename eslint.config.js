@@ -11,6 +11,7 @@ module.exports = [
         window: "readonly",
         document: "readonly",
         navigator: "readonly",
+        location: "readonly",
         console: "readonly",
         fetch: "readonly",
         localStorage: "readonly",

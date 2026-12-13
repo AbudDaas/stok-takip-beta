@@ -34,7 +34,7 @@ import { createAdminBusiness } from './14-admin-panel.js';
 import { confirmVoiceAction, hideVoiceCommandConfirm, setVoiceLang, startVoiceCommand, startVoiceInput } from './15-voice-commands.js';
 import { addAllBulkScanProducts, applyInvoiceScan, checkForLaunchedFile, checkForNoteTakingLaunch, checkForProtocolLaunch, checkForSharedPhoto, closeBulkScanModal, closeInvoiceScanModal, handleInvoicePhotos, handleShelfPhotos, setInvoiceScanDestination } from './16-bulk-scan-ai.js';
 import { askAiAdvisor, createOrderFromEngine, printOrderEngineList, renderOrderEngine, renderProfitRanking } from './17-ai-panel.js';
-import { applyFontSize, applyNavPosition, applyScanCooldown, applyScanFps, applySimpleMode, applyTheme, closeBusinessLocationModal, confirmBusinessLocation, copyPublicCatalogLink, downloadBackup, handleLogoUpload, initSettings, openBusinessLocationPicker, resetBrandIdentity, saveBrandIdentity, saveDeliverySettings, saveLoyaltySettings, savePublicCatalogSettings, saveScaleBarcodeSettings, sendFeedback, toggleLoyalty, togglePublicCatalog, toggleScaleBarcodeEnabled } from './18-settings-backup.js';
+import { applyFontSize, applyNavPosition, applyScanCooldown, applyScanFps, applySimpleMode, applyTheme, closeBusinessLocationModal, confirmBusinessLocation, copyPublicCatalogLink, downloadBackup, handleLogoUpload, initSettings, openBusinessLocationPicker, resetBrandIdentity, saveBrandIdentity, saveDeliverySettings, saveLoyaltySettings, syncLoyaltyModeBlocks, savePublicCatalogSettings, saveScaleBarcodeSettings, sendFeedback, toggleLoyalty, togglePublicCatalog, toggleScaleBarcodeEnabled } from './18-settings-backup.js';
 import { finishOnboarding, onboardingNext } from './19-onboarding.js';
 import { renderAll, switchTab } from './20-navigation.js';
 import { renderStockHistory } from './25-stock-movements.js';
@@ -437,6 +437,7 @@ document.getElementById("currencyConvertRate").addEventListener("input", (e) => 
 document.getElementById("currencyConvertCheck").addEventListener("change", renderConversionBox);
 document.getElementById("addExchangeRateBtn").addEventListener("click", () => addExchangeRate(renderAll));
 document.getElementById("loyaltyToggle").addEventListener("change", (e) => toggleLoyalty(e.target.checked));
+document.getElementById("loyaltyMode").addEventListener("change", syncLoyaltyModeBlocks);
 document.getElementById("saveLoyaltySettingsBtn").addEventListener("click", saveLoyaltySettings);
 document.getElementById("scaleBarcodeToggle").addEventListener("change", (e) => toggleScaleBarcodeEnabled(e.target.checked));
 document.getElementById("saveScaleBarcodeSettingsBtn").addEventListener("click", saveScaleBarcodeSettings);

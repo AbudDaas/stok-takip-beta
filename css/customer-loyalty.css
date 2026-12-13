@@ -19,3 +19,14 @@
 #customerQrCode img,#customerQrCode canvas{max-width:100%;height:auto!important}
 #customerQrCodeValue{color:var(--text-muted);font-size:11px;overflow-wrap:anywhere}
 @media(max-width:650px){.cloy-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cloy-stat strong{font-size:19px}.cloy-customer{align-items:flex-start;flex-wrap:wrap}.cloy-main{min-width:calc(100% - 60px)}.cloy-side{display:flex;align-items:center;justify-content:space-between;width:100%;padding-inline-start:53px}}
+
+.cloy-actions-bar{display:flex;gap:8px;margin:4px 0 12px;flex-wrap:wrap}
+.cloy-chips{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.cloy-chip{font:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);cursor:pointer}
+.cloy-chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.cloy-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.cloy-st-active{color:var(--green-text)!important}.cloy-st-sleeping{color:var(--amber-text)!important}.cloy-st-lost{color:var(--red)!important}
+.cloy-actions{display:grid;gap:8px;margin:0 0 12px}
+.cloy-side b{white-space:nowrap}
+.cloy-side>span:not(.cloy-btns){text-align:end}
+@media(max-width:650px){.cloy-side{flex-wrap:wrap;gap:8px}.cloy-btns{justify-content:flex-start}}

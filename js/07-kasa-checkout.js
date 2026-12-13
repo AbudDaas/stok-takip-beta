@@ -13,6 +13,7 @@ import { adjustQty, findProductByCaseScan, findProductByScan, getDisplayName, pa
 import { measurePerf } from './22-perf-logger.js';
 import { clearVeresiyeCustomerSelection, selectVeresiyeCustomer } from './06-veresiye.js';
 import { handleMemberScan, planRedemption, pointsForSale } from './52-customer-loyalty.js';
+import { awardStamp, publishCard } from './53-loyalty-cards.js';
 import { findGiftCardByCode, redeemGiftCard } from './23-giftcards.js';
 import { renderAll } from './20-navigation.js';
 
@@ -708,10 +709,18 @@ function completeSaleImpl() {
     let loyaltyUsed = 0;
     const loyaltyRedeemInput = document.getElementById("loyaltyRedeemInput");
     const pointsToRedeem = loyaltyRedeemInput ? Number(loyaltyRedeemInput.value) || 0 : 0;
-    if (state.loyaltyEnabled && pointsToRedeem > 0 && pickedCustomer) {
+    if (state.loyaltyEnabled && state.loyaltyMode === "points" && pointsToRedeem > 0 && pickedCustomer) {
       const plan = planRedemption(pickedCustomer.loyaltyPoints, pointsToRedeem, state.loyaltyRedeemRate, subtotal - discount);
       loyaltyUsed = plan.points;
       discount = Math.min(discount + plan.discount, subtotal);
+    }
+
+    // Damga kartı: "hediyeyi kullan" işaretliyse hediye indirimi uygulanır (hak satış kaydedilince düşer).
+    let rewardUsed = false;
+    const rewardBox = document.getElementById("loyaltyRewardUse");
+    if (state.loyaltyEnabled && state.loyaltyMode === "stamps" && pickedCustomer && (pickedCustomer.rewards || 0) > 0 && rewardBox && rewardBox.checked) {
+      rewardUsed = true;
+      discount = Math.min(discount + (Number(state.loyaltyRewardValue) || 0), subtotal);
     }
 
     const total = Math.max(0, subtotal - discount);
@@ -786,6 +795,7 @@ function completeSaleImpl() {
       customerName,
       loyaltyUsed,
       loyaltyEarned: 0,
+      loyaltyRewardUsed: rewardUsed,
       currency: state.currency,
       usdRate: latestRate(state.exchangeRates, state.currency) || null
     };
@@ -798,13 +808,21 @@ function completeSaleImpl() {
     if (customerId && pickedCustomer) {
       if (loyaltyUsed > 0) pickedCustomer.loyaltyPoints = Math.max(0, (pickedCustomer.loyaltyPoints || 0) - loyaltyUsed);
       // Puan yalnızca ÖDENMİŞ alışverişte kazanılır; veresiye (henüz tahsil edilmemiş borç) puan vermez.
-      if (state.loyaltyEnabled && state.selectedPaymentType !== "veresiye") {
+      if (state.loyaltyEnabled && state.loyaltyMode === "points" && state.selectedPaymentType !== "veresiye") {
         const earned = pointsForSale(total, state.loyaltyEarnRate);
         if (earned > 0) {
           pickedCustomer.loyaltyPoints = (pickedCustomer.loyaltyPoints || 0) + earned;
           newSale.loyaltyEarned = earned;
         }
       }
+      if (rewardUsed) pickedCustomer.rewards = Math.max(0, (pickedCustomer.rewards || 0) - 1);
+      // Damga: yalnızca ödenmiş alışverişte ve asgari tutar sağlanıyorsa.
+      if (state.loyaltyEnabled && state.loyaltyMode === "stamps" && state.selectedPaymentType !== "veresiye" && total >= (Number(state.loyaltyStampMin) || 0) && total > 0) {
+        newSale.loyaltyStamp = true;
+        newSale.loyaltyRewardGranted = awardStamp(pickedCustomer);
+        if (newSale.loyaltyRewardGranted) showToast(state.t("loyaltyRewardEarned"), "success");
+      }
+      publishCard(pickedCustomer);
     }
     if (giftCardCode) redeemGiftCard(giftCardCode, total);
     attemptSendToFiscalProvider(newSale);
