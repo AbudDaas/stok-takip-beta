@@ -1,0 +1,193 @@
+rules_version = '2';
+// Bakkal Stok — Firestore güvenlik kuralları
+// Firebase Console → Firestore Database → Rules → yapıştır → Publish
+// Katalog müşterileri de aynı Firebase Auth'ta olduğu için "giriş yaptı = serbest" YOK.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.uid == "NaVl26qq6kXas90Qm9e2kCZDaIp2"; }
+    function isSelf(id) { return signedIn() && request.auth.uid == id; }
+
+    // Kapatılmış (silinmiş) şubenin kendi hesabı artık okuyamaz/yazamaz
+    function notClosed(res) { return res == null || res.data.get('accountDisabled', false) != true; }
+
+    // Patron: şubenin chainOwnerUid alanı kendi uid'si
+    function isChainOwnerOf(res) {
+      return signedIn() && res != null && res.data.get('chainOwnerUid', '') == request.auth.uid;
+    }
+
+    // ---- Çalışan (kasiyer/müdür) hesapları ----
+    // staffAccess/{çalışanUid} = { businessId, staffId, name, role, perms, disabled }
+    // Çalışan, işletme sahibinin hesabıyla DEĞİL kendi hesabıyla girer; yetkisi bu belgeden okunur.
+    function accessPath() { return /databases/$(database)/documents/staffAccess/$(request.auth.uid); }
+    function isStaffOf(biz) {
+      return signedIn() && exists(accessPath())
+             && get(accessPath()).data.businessId == biz
+             && get(accessPath()).data.get('disabled', false) != true;
+    }
+    function staffPerm(key) {
+      return get(accessPath()).data.get('perms', {}).get(key, get(accessPath()).data.role == 'manager');
+    }
+    function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Çalışanın DEĞİŞTİREBİLECEĞİ üst alanlar. Listede olmayan her alan (ownerPin, staffMembers,
+    // accountType, fiscal*, chainOwnerUid, accountDisabled ...) çalışana kapalıdır.
+    function staffFieldsOk() {
+      return changedKeys().hasOnly(
+        ['products','sales','returns','customers','payments','cashSessions','zReports','giftCards','auditLog','_rev',
+         'breadLog','dailyResetConfig','breadWhatsAppNumber','priceChangeLog','wasteLog','incomingOrders','trendCategory','trendFilters','trendCandidates','trendLastScan']
+        .concat(staffPerm('suppliers') ? ['suppliers','supplierTransactions','orderTemplates'] : [])
+        .concat(staffPerm('expenses') ? ['expenses'] : [])
+        .concat(staffPerm('incoming') ? ['blockedPhones','blockedIPs'] : [])
+        .concat(staffPerm('settings') ? ['receiptSettings','creditControl','loyaltyEnabled','loyaltyEarnRate','loyaltyRedeemRate','loyaltyMode','loyaltyStampGoal','loyaltyReward','loyaltyRewardValue','loyaltyStampMin','loyaltyApproveNew',
+              'scaleBarcodeEnabled','scaleBarcodePrefix','scaleBarcodeCodeLength','scaleBarcodeWeightLength','businessName',
+              'businessLogo','brandColor','businessLat','businessLng','perKmDeliveryFee','currency','exchangeRates',
+              'publicCatalogEnabled','publicCatalogPhone','bulkPriceEnabled','lastBulkPrice'] : [])
+      );
+    }
+    // İşletmenin sahibi (kendi uid'si) ya da şube ise patronu
+    function bizOwner(biz) {
+      return isSelf(biz) || isChainOwnerOf(get(/databases/$(database)/documents/isletmeler/$(biz)));
+    }
+
+    // Kendi dokümanında değiştirilemeyecek (yetki) alanlar
+    function touchesProtected() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['chainOwnerUid', 'accountDisabled', 'disabledAt']);
+    }
+
+    match /isletmeler/{id} {
+      allow read: if isAdmin()
+                  || (isSelf(id) && notClosed(resource))
+                  || isChainOwnerOf(resource)
+                  || (isStaffOf(id) && notClosed(resource));
+
+      // İlk kayıt: kendi uid'sine, patron/kapatma alanı OLMADAN
+      allow create: if isAdmin()
+                    || (isSelf(id)
+                        && !('chainOwnerUid' in request.resource.data)
+                        && !('accountDisabled' in request.resource.data));
+
+      allow update: if isAdmin()
+                    || (isSelf(id) && notClosed(resource) && !touchesProtected())
+                    // çalışan: yalnız izinli alanlar ve yalnız yetkisi olanlar
+                    || (isStaffOf(id) && notClosed(resource) && staffFieldsOk())
+                    // patron: şubesini yönetir/kapatır ama sahipliği değiştiremez
+                    || (isChainOwnerOf(resource)
+                        && request.resource.data.get('chainOwnerUid', '') == request.auth.uid);
+
+      allow delete: if isAdmin();
+
+      // çalışan: stok hareketi yazar/okur; yedekler ve gizli (gizli/fiscal) belgelere ERİŞEMEZ
+      match /stokHareketleri/{m} {
+        allow read, create: if isStaffOf(id) && notClosed(get(/databases/$(database)/documents/isletmeler/$(id)));
+      }
+
+      // Denetim kaydı: yalnız EKLENİR, sonradan değiştirilemez/silinemez (sahip dahil).
+      // Okuma: sahip / patron / admin. Çalışan kendi izini okuyamaz ve silemez.
+      match /denetim/{entry} {
+        allow read: if isAdmin()
+          || (isSelf(id) && notClosed(get(/databases/$(database)/documents/isletmeler/$(id))))
+          || isChainOwnerOf(get(/databases/$(database)/documents/isletmeler/$(id)));
+        allow create: if (isSelf(id) || isStaffOf(id))
+          && notClosed(get(/databases/$(database)/documents/isletmeler/$(id)))
+          && request.resource.data.keys().hasOnly(['id','timestamp','actor','action','details','uid','role','branch','device'])
+          && request.resource.data.keys().hasAll(['id','timestamp','actor','action'])
+          && request.resource.data.action is string && request.resource.data.action.size() <= 200
+          && request.resource.data.get('details', '') is string && request.resource.data.get('details', '').size() <= 600
+          && request.resource.data.get('uid', request.auth.uid) == request.auth.uid
+          && entry == request.resource.data.id;
+        allow update, delete: if false;
+      }
+
+      // Hata kaydı: istemci hataları (ekleme-only), okuma sahip/admin
+      match /hatalar/{entry} {
+        allow read: if isAdmin() || (isSelf(id) && notClosed(get(/databases/$(database)/documents/isletmeler/$(id))));
+        allow create: if (isSelf(id) || isStaffOf(id))
+          && request.resource.data.keys().hasOnly(['id','timestamp','message','source','line','col','stack','page','uid'])
+          && request.resource.data.message is string && request.resource.data.message.size() <= 300
+          && entry == request.resource.data.id;
+        allow update, delete: if isAdmin();
+      }
+
+      // yedekler, stokHareketleri ve diğer tüm alt koleksiyonlar (sahip / patron / admin)
+      // (denetim ve hatalar yukarıda ayrı tanımlıdır; buradan yazılamaz)
+      match /{coll}/{rest=**} {
+        allow read, write: if coll != 'denetim' && coll != 'hatalar' && (isAdmin()
+          || (isSelf(id) && notClosed(get(/databases/$(database)/documents/isletmeler/$(id))))
+          || isChainOwnerOf(get(/databases/$(database)/documents/isletmeler/$(id))));
+      }
+    }
+
+    // Katalog müşteri hesapları
+    match /customerAccounts/{uid} {
+      allow read: if isAdmin()
+                  || isSelf(uid)
+                  || (signedIn() && resource != null && resource.data.businessId == request.auth.uid);
+
+      allow create: if isSelf(uid)
+                    && request.resource.data.approved == false
+                    && request.resource.data.keys().hasOnly(
+                         ['email','name','phone','businessId','approved','savedLat','savedLng','createdAt']);
+
+      allow update: if (isSelf(uid)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['savedLat','savedLng']))
+                    || (signedIn() && resource.data.businessId == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved']));
+
+      allow delete: if isAdmin()
+                    || (signedIn() && resource.data.businessId == request.auth.uid);
+    }
+
+    // Çalışan erişim kayıtları: yalnız işletme sahibi / patron yazar; çalışan sadece kendini okur
+    match /staffAccess/{uid} {
+      allow read: if isAdmin() || isSelf(uid) || (signedIn() && resource != null && bizOwner(resource.data.businessId));
+      allow create: if signedIn() && bizOwner(request.resource.data.businessId)
+                    && request.resource.data.role in ['manager','cashier']
+                    && request.resource.data.keys().hasOnly(['businessId','staffId','name','role','perms','disabled','createdAt']);
+      allow update: if signedIn() && bizOwner(resource.data.businessId)
+                    && request.resource.data.businessId == resource.data.businessId
+                    && request.resource.data.role in ['manager','cashier']
+                    && request.resource.data.keys().hasOnly(['businessId','staffId','name','role','perms','disabled','createdAt']);
+      allow delete: if isAdmin() || (signedIn() && bizOwner(resource.data.businessId));
+    }
+
+    // ---- Müşteri damga kartı ----
+    // loyaltyClaims/{id}: müşteri katalogdaki karttan ad + telefon + 6 haneli fiş kodunu bırakır
+    // (kimse okuyamaz; yalnız işletme/çalışanı okur-siler; kodu işletmenin uygulaması satışla eşleştirir)
+    match /loyaltyClaims/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['businessId','name','phone','code','cardId','createdAt'])
+                    && request.resource.data.businessId is string
+                    && request.resource.data.businessId.size() > 5 && request.resource.data.businessId.size() < 130
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+                    && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+                    && request.resource.data.code is string && request.resource.data.code.matches('^[0-9]{6}$')
+                    && request.resource.data.cardId is string && request.resource.data.cardId.size() <= 40
+                    && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 40
+                    && exists(/databases/$(database)/documents/isletmeler/$(request.resource.data.businessId));
+      allow read, delete: if signedIn() && resource != null
+                          && (bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
+    }
+    // loyaltyCards/{id}: kartın görüntüsü. id tahmin edilemez; TEK belge herkesçe okunur, listelenemez. Telefon burada YOK.
+    match /loyaltyCards/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if signedIn()
+                            && (bizOwner(request.resource.data.businessId) || isStaffOf(request.resource.data.businessId))
+                            && request.resource.data.keys().hasOnly(['businessId','customerId','shopName','brandColor','name','stamps','goal','rewards','rewardText','visits','lastVisit','updatedAt','pending','lastResult'])
+                            && (resource == null || resource.data.businessId == request.resource.data.businessId);
+      allow delete: if signedIn() && resource != null && (bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
+    }
+
+    // Yönetici paneli (geri bildirim, işletme listesi)
+    match /admin/{doc} {
+      allow read, write: if isAdmin();
+    }
+
+    // Geri kalan her şey kapalı
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

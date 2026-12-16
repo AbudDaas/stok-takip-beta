@@ -3,4 +3,4 @@ dist/
 .env
 KURULUM.md
 wrangler.toml
-firestore.rules
+
