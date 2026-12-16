@@ -11,8 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      # package-lock.json depoda yoksa `npm ci` çalışmaz; `npm install` her iki durumda da çalışır
+      - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npx eslint js/ tests/
       - run: npm run verify-imports
