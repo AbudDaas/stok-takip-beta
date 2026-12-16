@@ -1,381 +1,102 @@
-
 /**
- * Cloudflare R2 Worker
+ * Bakkal Stok Takip — görsel depolama Worker'ı (Cloudflare R2).
  *
- * PUT /img/product-images/<businessId>/<fileName>
- * GET /img/product-images/<businessId>/<fileName>
+ * Firebase Storage yerine ürün fotoğrafları ve logolar R2'de tutulur.
  *
- * PUT /img/business-logos/<businessId>/<fileName>
- * GET /img/business-logos/<businessId>/<fileName>
+ *   GET    /img/<klasör>/<işletmeId>/<dosya>   → görsel (herkese açık, önbellekli)
+ *   PUT    /img/<klasör>/<işletmeId>/<dosya>   → yükle  (giriş gerekir)
+ *   DELETE /img/<klasör>/<işletmeId>/<dosya>   → sil    (giriş gerekir)
  *
- * Cloudflare R2 binding: IMAGES
- * Worker variable: FIREBASE_PROJECT_ID
- * Optional variable: ALLOWED_ORIGIN
+ * Yetki: istek, Firebase girişinin kimlik belirteciyle (Authorization: Bearer <idToken>)
+ * gelir. Worker, belirteci KENDİSİ çözmez; Firestore'a o belirteçle
+ * `isletmeler/<işletmeId>` belgesini okutur. Firestore güvenlik kuralları
+ * kullanıcıya o işletmenin verisini okutuyorsa yükleme/silme serbest, aksi halde 403.
+ * Böylece yetki kuralları tek yerde (Firestore) kalır, ayrı bir liste tutulmaz.
+ *
+ * Ayarlar (Cloudflare panelinde):
+ *   IMAGES              → R2 bucket bağlaması (binding)
+ *   FIREBASE_PROJECT_ID → örn. bakkal-stok (metin değişkeni)
+ *   ALLOWED_ORIGIN      → (isteğe bağlı) örn. https://abuddaas.github.io ; boşsa herkese açık (*)
  */
 
-const MAX_IMAGE_BYTES = 1024 * 1024;
+const MAX_BYTES = 1024 * 1024; // 1 MB (uygulama zaten ~600x600 JPEG gönderir)
+const PATH_RE = /^\/img\/(product-images|business-logos)\/([A-Za-z0-9_-]{6,128})\/([A-Za-z0-9_.-]{1,128})$/;
 
-const ALLOWED_CONTENT_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif"
-]);
-
-const ALLOWED_PREFIXES = new Set([
-  "product-images",
-  "business-logos"
-]);
-
-function corsHeaders(env) {
+function cors(env) {
   return {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
-    "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
-    "Vary": "Origin"
+    Vary: "Origin"
   };
 }
 
-function json(env, request, status, body, extraHeaders = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      ...corsHeaders(env),
-      ...extraHeaders
-    }
-  });
-}
-
-function parseImagePath(pathname) {
-  if (!pathname.startsWith("/img/")) return null;
-
-  let decoded;
-
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return null;
-  }
-
-  if (
-    decoded.includes("\\") ||
-    decoded.includes("\0") ||
-    /[\u0000-\u001f\u007f]/.test(decoded)
-  ) {
-    return null;
-  }
-
-  const parts = decoded.split("/");
-
-  if (parts.length !== 5) return null;
-
-  const [, , prefix, businessId, fileName] = parts;
-
-  if (!ALLOWED_PREFIXES.has(prefix)) return null;
-
-  if (!/^[A-Za-z0-9_-]{6,128}$/.test(businessId)) {
-    return null;
-  }
-
-  if (
-    !fileName ||
-    fileName.length > 180 ||
-    fileName === "." ||
-    fileName === ".." ||
-    fileName.includes("..") ||
-    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(fileName)
-  ) {
-    return null;
-  }
-
-  const extension = fileName.split(".").pop().toLowerCase();
-
-  if (!["jpg", "jpeg", "png", "webp", "gif"].includes(extension)) {
-    return null;
-  }
-
-  return {
-    prefix,
-    businessId,
-    fileName,
-    key: `${prefix}/${businessId}/${fileName}`
-  };
-}
-
-function getBearerToken(request) {
-  const value = request.headers.get("Authorization") || "";
-  const match = /^Bearer\s+([^\s]+)$/i.exec(value.trim());
-
-  return match ? match[1] : "";
+function json(env, status, body) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
 }
 
 /**
- * Firebase ID token ile işletme belgesine erişim kontrolü.
- * Firestore Security Rules erişim yetkisini belirler.
+ * Kullanıcı bu işletmenin belgesini okuyabiliyor mu? (Firestore kurallarına göre)
+ * Dönüş: { ok, reason } — reason, 403 cevabında sorunu bulmak için gönderilir.
  */
-async function canAccessBusiness(env, businessId, token) {
-  if (!env.FIREBASE_PROJECT_ID) {
-    return {
-      allowed: false,
-      status: 500,
-      reason: "FIREBASE_PROJECT_ID ayarlanmamış"
-    };
-  }
-
-  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
-
-  if (!/^[A-Za-z0-9-]+$/.test(projectId)) {
-    return {
-      allowed: false,
-      status: 500,
-      reason: "FIREBASE_PROJECT_ID geçersiz"
-    };
-  }
-
-  const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}` +
-    `/databases/(default)/documents/isletmeler/${encodeURIComponent(businessId)}` +
-    `?mask.fieldPaths=businessName`;
-
-  let response;
-
+async function canAccessBusiness(env, businessId, authHeader) {
+  if (!env.FIREBASE_PROJECT_ID) return { ok: false, reason: "FIREBASE_PROJECT_ID tanımlı değil (Worker > Settings > Variables)" };
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return { ok: false, reason: "Authorization başlığı yok" };
+  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/isletmeler/${businessId}?mask.fieldPaths=businessName`;
+  const res = await fetch(url, { headers: { Authorization: authHeader } });
+  if (res.status === 200) return { ok: true, reason: "" };
+  let detail = "";
   try {
-    response = await fetch(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json"
-      }
-    });
-  } catch {
-    return {
-      allowed: false,
-      status: 502,
-      reason: "Firestore bağlantı hatası"
-    };
+    const body = await res.json();
+    detail = (body && body.error && (body.error.message || body.error.status)) || "";
+  } catch (e) {
+    // cevap JSON değil
   }
-
-  if (response.status === 200) {
-    return {
-      allowed: true,
-      status: 200,
-      reason: ""
-    };
-  }
-
-  return {
-    allowed: false,
-    status: 403,
-    reason: `Firestore ${response.status}`
-  };
-}
-
-function normalizedContentType(request) {
-  return (request.headers.get("Content-Type") || "")
-    .split(";")[0]
-    .trim()
-    .toLowerCase();
-}
-
-/**
- * R2'ye görsel yükleme.
- */
-async function handleUpload(request, env, imagePath) {
-  if (!env.IMAGES || typeof env.IMAGES.put !== "function") {
-    return json(env, request, 500, {
-      error: "storage_not_configured",
-      reason: "IMAGES R2 binding bulunamadı"
-    });
-  }
-
-  const token = getBearerToken(request);
-
-  if (!token) {
-    return json(env, request, 403, {
-      error: "unauthorized",
-      reason: "Firebase Bearer token gerekli"
-    });
-  }
-
-  const access = await canAccessBusiness(
-    env,
-    imagePath.businessId,
-    token
-  );
-
-  if (!access.allowed) {
-    return json(env, request, access.status, {
-      error: access.status === 403
-        ? "forbidden"
-        : "authorization_unavailable",
-      reason: access.reason
-    });
-  }
-
-  const contentType = normalizedContentType(request);
-
-  if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
-    return json(env, request, 415, {
-      error: "unsupported_media_type",
-      reason: "Yalnızca JPEG, PNG, WebP ve GIF kabul edilir"
-    });
-  }
-
-  const declaredLength = Number(
-    request.headers.get("Content-Length") || 0
-  );
-
-  if (declaredLength > MAX_IMAGE_BYTES) {
-    return json(env, request, 413, {
-      error: "file_too_large",
-      reason: "Görsel en fazla 1 MB olabilir"
-    });
-  }
-
-  let bytes;
-
-  try {
-    bytes = await request.arrayBuffer();
-  } catch {
-    return json(env, request, 400, {
-      error: "invalid_body",
-      reason: "Dosya içeriği okunamadı"
-    });
-  }
-
-  if (bytes.byteLength === 0) {
-    return json(env, request, 400, {
-      error: "empty_file",
-      reason: "Boş dosya yüklenemez"
-    });
-  }
-
-  if (bytes.byteLength > MAX_IMAGE_BYTES) {
-    return json(env, request, 413, {
-      error: "file_too_large",
-      reason: "Görsel en fazla 1 MB olabilir"
-    });
-  }
-
-  try {
-    await env.IMAGES.put(imagePath.key, bytes, {
-      httpMetadata: {
-        contentType,
-        cacheControl: "public, max-age=31536000, immutable"
-      },
-      customMetadata: {
-        businessId: imagePath.businessId,
-        uploadedAt: new Date().toISOString()
-      }
-    });
-  } catch {
-    return json(env, request, 502, {
-      error: "storage_write_failed",
-      reason: "R2 dosyayı kaydedemedi"
-    });
-  }
-
-  return json(env, request, 200, {
-    ok: true,
-    key: imagePath.key
-  });
-}
-
-/**
- * R2'den görsel okuma.
- */
-async function handleRead(request, env, imagePath) {
-  if (!env.IMAGES || typeof env.IMAGES.get !== "function") {
-    return json(env, request, 500, {
-      error: "storage_not_configured",
-      reason: "IMAGES R2 binding bulunamadı"
-    });
-  }
-
-  let object;
-
-  try {
-    object = await env.IMAGES.get(imagePath.key);
-  } catch {
-    return json(env, request, 502, {
-      error: "storage_read_failed",
-      reason: "R2 dosyası okunamadı"
-    });
-  }
-
-  if (!object) {
-    return json(env, request, 404, {
-      error: "not_found",
-      reason: "Görsel bulunamadı"
-    });
-  }
-
-  const headers = new Headers(corsHeaders(env));
-
-  headers.set("Content-Type", "application/octet-stream");
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set(
-    "Cache-Control",
-    "public, max-age=31536000, immutable"
-  );
-
-  if (
-    object.httpMetadata &&
-    typeof object.httpMetadata.contentType === "string"
-  ) {
-    const type = object.httpMetadata.contentType.toLowerCase();
-
-    if (ALLOWED_CONTENT_TYPES.has(type)) {
-      headers.set("Content-Type", type);
-    }
-  }
-
-  if (object.httpEtag) {
-    headers.set("ETag", object.httpEtag);
-  }
-
-  return new Response(object.body, {
-    status: 200,
-    headers
-  });
+  return { ok: false, reason: `Firestore ${res.status}${detail ? ": " + String(detail).slice(0, 200) : ""}` };
 }
 
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, {
-        status: 204,
-        headers: corsHeaders(env)
-      });
-    }
-
     const url = new URL(request.url);
-    const imagePath = parseImagePath(url.pathname);
 
-    if (!imagePath) {
-      return json(env, request, 404, {
-        error: "not_found",
-        reason: "Geçersiz görsel yolu"
-      });
-    }
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
 
-    if (request.method === "PUT") {
-      return handleUpload(request, env, imagePath);
-    }
+    const m = PATH_RE.exec(url.pathname);
+    if (!m) return json(env, 404, { error: "not_found" });
+    const key = `${m[1]}/${m[2]}/${m[3]}`;
 
     if (request.method === "GET") {
-      return handleRead(request, env, imagePath);
+      const obj = await env.IMAGES.get(key);
+      if (!obj) return json(env, 404, { error: "not_found" });
+      return new Response(obj.body, {
+        headers: {
+          "Content-Type": (obj.httpMetadata && obj.httpMetadata.contentType) || "image/jpeg",
+          // Adres her yüklemede ?v=zaman ile değişir, bu yüzden uzun süre önbelleğe alınabilir.
+          "Cache-Control": "public, max-age=31536000, immutable",
+          ETag: obj.httpEtag,
+          ...cors(env)
+        }
+      });
     }
 
-    return new Response("Method Not Allowed", {
-      status: 405,
-      headers: {
-        ...corsHeaders(env),
-        Allow: "GET, PUT, OPTIONS"
+    if (request.method === "PUT" || request.method === "DELETE") {
+      const access = await canAccessBusiness(env, m[2], request.headers.get("Authorization"));
+      if (!access.ok) return json(env, 403, { error: "forbidden", reason: access.reason });
+      if (request.method === "DELETE") {
+        await env.IMAGES.delete(key);
+        return json(env, 200, { ok: true });
       }
-    });
+      const type = (request.headers.get("Content-Type") || "").split(";")[0].trim();
+      if (type !== "image/jpeg" && type !== "image/png" && type !== "image/webp") {
+        return json(env, 415, { error: "unsupported_type" });
+      }
+      const data = await request.arrayBuffer();
+      if (data.byteLength === 0 || data.byteLength > MAX_BYTES) return json(env, 413, { error: "bad_size" });
+      await env.IMAGES.put(key, data, { httpMetadata: { contentType: type } });
+      return json(env, 200, { ok: true, key });
+    }
+
+    return json(env, 405, { error: "method_not_allowed" });
   }
 };
