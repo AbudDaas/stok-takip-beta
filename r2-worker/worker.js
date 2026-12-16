@@ -194,7 +194,7 @@ async function handleUpload(request, env, imagePath) {
   const token = getBearerToken(request);
 
   if (!token) {
-    return json(env, request, 401, {
+    return json(env, request, 403, {
       error: "unauthorized",
       reason: "Firebase Bearer token gerekli"
     });
