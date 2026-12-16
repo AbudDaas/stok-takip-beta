@@ -11,6 +11,7 @@
 import assert from "assert";
 import "./setup-globals.mjs";
 import { state } from "../js/00-state.js";
+import { splitSalesForArchive, mergeSalesById, periodNeedsArchive } from "../js/55-sales-archive.js";
 import { buildAuditEntry, buildErrorEntry, errorKey } from "../js/54-audit-store.js";
 import { calcSellingPrice, formatMoney, formatQty, formatTL } from "../js/02-utils.js";
 import { summarizeByStaff } from "../js/33-staff-sales-report.js";
@@ -1721,6 +1722,44 @@ test("hata kaydı: stack 800 ile sınırlı, aynı hata aynı anahtar", () => {
   const er = buildErrorEntry({ message: "boom", source: "app.js", line: 3, col: 9, stack: "s".repeat(2000), page: "/", id: "e1" });
   assert.strictEqual(er.stack.length, 800);
   assert.strictEqual(errorKey(er), errorKey(buildErrorEntry({ message: "boom", source: "app.js", line: 3 })));
+});
+
+// ---- satış arşivi ----
+console.log("\n📦 55-sales-archive.js");
+test("arşiv: 35 günden eski satış arşive gider, yenisi kalır", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const day = 86400000;
+  const sales = [
+    { id: "yeni", timestamp: new Date(now - 2 * day).toISOString(), paymentType: "nakit" },
+    { id: "sinirda", timestamp: new Date(now - 34 * day).toISOString(), paymentType: "nakit" },
+    { id: "eski", timestamp: new Date(now - 36 * day).toISOString(), paymentType: "kart" },
+    { id: "cok-eski", timestamp: new Date(now - 400 * day).toISOString(), paymentType: "nakit" }
+  ];
+  const { keep, archive } = splitSalesForArchive(sales, now);
+  assert.deepStrictEqual(keep.map((s) => s.id), ["yeni", "sinirda"]);
+  assert.deepStrictEqual(archive.map((s) => s.id), ["eski", "cok-eski"]);
+});
+test("arşiv: veresiye satışı asla arşivlenmez (müşteri bakiyesi bozulmaz)", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const old = new Date(now - 200 * 86400000).toISOString();
+  const { keep, archive } = splitSalesForArchive([{ id: "v1", timestamp: old, paymentType: "veresiye" }, { id: "n1", timestamp: old, paymentType: "nakit" }], now);
+  assert.deepStrictEqual(keep.map((s) => s.id), ["v1"]);
+  assert.deepStrictEqual(archive.map((s) => s.id), ["n1"]);
+});
+test("arşiv: kimliksiz veya bozuk tarihli satış belgede kalır", () => {
+  const { keep, archive } = splitSalesForArchive([{ timestamp: "2020-01-01T00:00:00Z" }, { id: "x", timestamp: "bozuk" }, null]);
+  assert.strictEqual(archive.length, 0);
+  assert.strictEqual(keep.length, 3);
+});
+test("arşiv: birleştirmede aynı kimlik bir kez, belgedeki kazanır", () => {
+  const merged = mergeSalesById([{ id: "a", total: 5 }], [{ id: "a", total: 99 }, { id: "b", total: 1 }]);
+  assert.deepStrictEqual(merged.map((s) => s.id), ["a", "b"]);
+  assert.strictEqual(merged[0].total, 5);
+});
+test("arşiv: yalnız 'Tümü' dönemi arşivden okur", () => {
+  assert.strictEqual(periodNeedsArchive("all"), true);
+  assert.strictEqual(periodNeedsArchive("month"), false);
+  assert.strictEqual(periodNeedsArchive("today"), false);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

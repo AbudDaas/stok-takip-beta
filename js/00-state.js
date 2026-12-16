@@ -88,6 +88,7 @@ state.activeProductId = null;
 state.activeCustomerId = null;
 state.selectedPaymentType = "nakit";
 state.currentSalesPeriod = "today";
+state.dataReady = false; // işletme belgesi buluttan en az bir kez yüklendi mi (satış arşivi bunu bekler)
 state.html5QrCode = null;
 state.scanning = false;
 state.html5QrCodeKasa = null;

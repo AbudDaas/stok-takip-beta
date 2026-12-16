@@ -13,6 +13,7 @@ import { initTrend } from './50-trend-system.js';
 import { initHome } from './51-home-dashboard.js';
 import { initCustomerLoyaltyCRM } from './52-customer-loyalty.js';
 import { initErrorReporting, flushPendingAudit } from './54-audit-store.js';
+import { runSalesArchive } from './55-sales-archive.js';
 import { initOwnerConsole } from './40-owner-console.js';
 import { renderStockCompare, toggleChainFinance } from './39-chain-dashboard.js';
 import { connectPrinterClick, printTestReceipt, renderReceiptSettings, saveReceiptSettings, toggleReceipt } from './38-receipt.js';
@@ -357,6 +358,9 @@ initCustomerLoyaltyCRM();
 initErrorReporting();
 window.addEventListener("online", () => flushPendingAudit());
 window.setInterval(() => flushPendingAudit(), 60000);
+// Eski satışları işletme belgesinden arşiv alt koleksiyonuna taşır (belge 1 MiB sınırına dayanmasın)
+window.setTimeout(() => runSalesArchive(), 30000);
+window.setInterval(() => runSalesArchive(), 30 * 60000);
 document.getElementById("chainFinanceCheck").addEventListener("change", toggleChainFinance);
 document.getElementById("chainCompareSearch").addEventListener("input", () => renderStockCompare());
 document.getElementById("chainCompareFilter").addEventListener("change", () => renderStockCompare());
