@@ -1,6 +1,6 @@
 import { printSale, receiptButtonHtml } from './38-receipt.js';
 import { state } from './00-state.js';
-import { locale, save } from './01-firebase-core.js';
+import { locale, save, saveWithMerge } from './01-firebase-core.js';
 import { escapeHtml, formatMoney, formatTL, genId, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { recordStockMovement } from './25-stock-movements.js';
@@ -98,7 +98,7 @@ export function confirmReturn() {
       }
     }
     logAudit("İade alındı", `${formatTL(totalRefund)} (${returnItems.length} ürün)`);
-    save();
+    saveWithMerge();
     renderAll();
     closeReturnModal();
     showToast(state.t("returnSuccess"), "success");
@@ -122,7 +122,7 @@ export async function cancelSale(saleId) {
     state.sales = state.sales.filter((s) => s.id !== saleId);
     deleteArchivedSale(saleId); // arşivde kopyası kalmışsa hayalet satış olmasın
     logAudit("Satış iptal edildi", formatTL(sale.total));
-    save();
+    saveWithMerge();
     renderAll();
   }
 

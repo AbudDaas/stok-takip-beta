@@ -1,5 +1,5 @@
 import { state } from './00-state.js';
-import { locale, save } from './01-firebase-core.js';
+import { locale, save, saveWithMerge } from './01-firebase-core.js';
 import { escapeHtml, formatQty, formatTL, genId, showPrompt, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { recordStockMovement } from './25-stock-movements.js';
@@ -850,7 +850,7 @@ function completeSaleImpl() {
     clearVeresiyeCustomerSelection();
     clearCashInputs();
     setPaymentType("nakit");
-    save();
+    saveWithMerge(); // çok cihazlı güvenli kayıt: başka kasanın satışı/stoku ezilmez
     renderAll();
     autoPrintIfEnabled(newSale);
     showToast(`${state.t("alertSaleComplete")} ${formatTL(total)}${customerName ? " (" + state.t("veresiyeLabel") + ": " + customerName + ")" : ""}`, "success");
