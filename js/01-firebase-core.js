@@ -149,6 +149,7 @@ export function handleAuthChange(user) {
       state.docRef = null;
       state.products = [];
       state.sales = [];
+      state.dataReady = false;
       state.customers = [];
       state.payments = [];
       state.cart = [];
@@ -223,6 +224,7 @@ function handleDisabledAccount() {
   } catch (e) {}
   state.products = [];
   state.sales = [];
+  state.dataReady = false;
   state.customers = [];
   state.payments = [];
   setFlashMessage("accountDisabledMsg");
@@ -264,6 +266,7 @@ export function attachFirestoreListener() {
           logSnapshotDiff(snap, data);
           state.products = data.products;
           state.sales = data.sales || [];
+          state.dataReady = true;
           state.customers = data.customers || [];
           state.payments = data.payments || [];
           state.breadLog = data.breadLog || [];

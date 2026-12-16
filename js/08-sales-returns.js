@@ -11,6 +11,7 @@ import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening } from './3
 import { renderWasteReport } from './35-waste.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
+import { ensureArchiveLoaded, salesWithArchive, findSaleAnywhere, restoreSaleForEdit, deleteArchivedSale } from './55-sales-archive.js';
 
 export function getReturnedQtyForItem(saleId, itemName) {
     return state.returns
@@ -21,8 +22,9 @@ export function getReturnedQtyForItem(saleId, itemName) {
       }, 0);
   }
 
-export function openReturnModal(saleId) {
-    const sale = state.sales.find((s) => s.id === saleId);
+export async function openReturnModal(saleId) {
+    // 35 günden eski satış arşivdeyse belgeye geri alınır (iade onu değiştirecek)
+    const sale = await restoreSaleForEdit(saleId);
     if (!sale) return;
     state.activeReturnSaleId = saleId;
 
@@ -102,8 +104,8 @@ export function confirmReturn() {
     showToast(state.t("returnSuccess"), "success");
   }
 
-export function cancelSale(saleId) {
-    const sale = state.sales.find((s) => s.id === saleId);
+export async function cancelSale(saleId) {
+    const sale = await restoreSaleForEdit(saleId);
     if (!sale) return;
     if (!confirm(`${state.t("confirmCancelSale")}\n${formatTL(sale.total)} ${state.t("confirmCancelSaleDetail")}`)) {
       return;
@@ -118,6 +120,7 @@ export function cancelSale(saleId) {
     });
     reverseSaleLoyalty(sale);
     state.sales = state.sales.filter((s) => s.id !== saleId);
+    deleteArchivedSale(saleId); // arşivde kopyası kalmışsa hayalet satış olmasın
     logAudit("Satış iptal edildi", formatTL(sale.total));
     save();
     renderAll();
@@ -304,7 +307,9 @@ export function renderSales() {
     if (!list) return;
     renderZReport();
 
-    const periodSales = state.sales.filter((s) => isInPeriod(s.timestamp, state.currentSalesPeriod));
+    // "Tümü" için 35 günden eski arşiv satışları da gösterilir (yüklenince yeniden çizilir)
+    ensureArchiveLoaded(state.currentSalesPeriod, () => renderSales());
+    const periodSales = salesWithArchive(state.currentSalesPeriod).filter((s) => isInPeriod(s.timestamp, state.currentSalesPeriod));
     const sorted = [...periodSales].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
     if (!sorted.length) {
@@ -318,7 +323,7 @@ export function renderSales() {
       });
       list.querySelectorAll(".sale-receipt-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const sale = state.sales.find((s) => s.id === btn.dataset.id);
+          const sale = findSaleAnywhere(btn.dataset.id);
           if (sale) printSale(sale);
         });
       });
