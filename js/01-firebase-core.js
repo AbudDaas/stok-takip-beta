@@ -22,6 +22,15 @@ export function initFirebaseIfConfigured() {
       if (typeof firebaseConfig === "undefined") return false;
       if (!firebaseConfig.apiKey || firebaseConfig.apiKey.indexOf("BURAYA") === 0) return false;
       firebase.initializeApp(firebaseConfig);
+      // App Check (isteğe bağlı): js/firebase-config.js içinde `appCheckSiteKey` varsa
+      // botlardan ve uygulama dışı isteklerden korur. Anahtar yoksa hiçbir şey değişmez.
+      try {
+        if (firebaseConfig.appCheckSiteKey && typeof firebase.appCheck === "function") {
+          firebase.appCheck().activate(firebaseConfig.appCheckSiteKey, true);
+        }
+      } catch (e) {
+        console.warn("App Check başlatılamadı", e && e.code);
+      }
       state.db = firebase.firestore();
       state.auth = firebase.auth();
       state.storage = firebase.storage();

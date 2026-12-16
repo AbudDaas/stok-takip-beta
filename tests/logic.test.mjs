@@ -11,6 +11,7 @@
 import assert from "assert";
 import "./setup-globals.mjs";
 import { state } from "../js/00-state.js";
+import { buildAuditEntry, buildErrorEntry, errorKey } from "../js/54-audit-store.js";
 import { calcSellingPrice, formatMoney, formatQty, formatTL } from "../js/02-utils.js";
 import { summarizeByStaff } from "../js/33-staff-sales-report.js";
 import { dayKey, getOpeningFor, openingValueLocal, upsertOpening } from "../js/34-cash-opening.js";
@@ -1701,6 +1702,25 @@ test("Fiş damga kodunu basar", () => {
   assert.ok(doc.some((l) => l.t === "text" && l.text === "482 913"));
   const doc2 = buildReceipt({ id: "x2", timestamp: new Date().toISOString(), items: [], total: 10, paymentType: "nakit" }, { lang: "tr" });
   assert.ok(!doc2.some((l) => l.t === "text" && /DAMGA/.test(l.text)));
+});
+
+
+// ---- kalıcı denetim kaydı ----
+console.log("\n📦 54-audit-store.js");
+test("denetim: alanlar dolu, boş alan eklenmez", () => {
+  const e = buildAuditEntry({ action: "Satış iptal edildi", details: "ok", actor: "Ali (Kasiyer)", uid: "u1", role: "cashier", id: "a1", now: "2026-12-16T10:00:00.000Z" });
+  assert.strictEqual(e.id, "a1");
+  assert.strictEqual(e.uid, "u1");
+  assert.ok(!("branch" in e) && !("device" in e));
+});
+test("denetim: details 600, action 200 karakterle sınırlı", () => {
+  assert.strictEqual(buildAuditEntry({ action: "a", details: "x".repeat(900) }).details.length, 600);
+  assert.strictEqual(buildAuditEntry({ action: "a".repeat(500) }).action.length, 200);
+});
+test("hata kaydı: stack 800 ile sınırlı, aynı hata aynı anahtar", () => {
+  const er = buildErrorEntry({ message: "boom", source: "app.js", line: 3, col: 9, stack: "s".repeat(2000), page: "/", id: "e1" });
+  assert.strictEqual(er.stack.length, 800);
+  assert.strictEqual(errorKey(er), errorKey(buildErrorEntry({ message: "boom", source: "app.js", line: 3 })));
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

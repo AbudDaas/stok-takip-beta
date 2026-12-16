@@ -1,4 +1,5 @@
 import { state } from './00-state.js';
+import { persistAudit } from './54-audit-store.js';
 import { locale, save } from './01-firebase-core.js';
 import { escapeHtml, genId, showToast } from './02-utils.js';
 import { reapplySimpleModeIfSet } from './18-settings-backup.js';
@@ -66,6 +67,8 @@ export function logAudit(action, details) {
     if (state.auditLog.length > 300) {
       state.auditLog = state.auditLog.slice(state.auditLog.length - 300);
     }
+    // Kalıcı, değiştirilemez kopya (isletmeler/{id}/denetim)
+    persistAudit(action, details, actorName);
   }
 
 export function renderAuditLog() {

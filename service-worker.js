@@ -1,5 +1,5 @@
 // Sürüm: çekirdek dosyalar değiştiğinde bu numarayı artır (eski önbellek otomatik silinir).
-const VERSION = "v39";
+const VERSION = "v40";
 const CACHE_NAME = "bakkal-stok-" + VERSION;
 const SHARED_PHOTO_CACHE = "shared-photo-cache";
 
@@ -46,6 +46,7 @@ const CORE_ASSETS = [
   "./js/23-giftcards.js",
   "./js/24-incoming-orders.js",
   "./js/25-stock-movements.js",
+  "./js/54-audit-store.js",
   "./js/26-case-units.js",
   "./js/27-currency.js",
   "./js/28-order-planning.js",
@@ -98,7 +99,8 @@ const CDN_ASSETS = [
   "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js",
   "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js",
   "https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js",
-  "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"
+  "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js",
+  "https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"
 ];
 
 // Çalışma anında önbelleğe alınmasına izin verilen CDN adresleri
