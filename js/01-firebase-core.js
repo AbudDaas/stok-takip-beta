@@ -8,6 +8,7 @@ import { lookupStaffAccess } from './49-staff-accounts.js';
 import { checkOnboarding } from './19-onboarding.js';
 import { renderAll } from './20-navigation.js';
 import { checkDataSize, validateBackup } from './43-data-guard.js';
+import { captureBase, mergeSales, mergeProducts, hasConflict } from './56-sale-sync.js';
 
 export function locale() {
     const lang = window.i18n.getLang();
@@ -267,6 +268,7 @@ export function attachFirestoreListener() {
           state.products = data.products;
           state.sales = data.sales || [];
           state.dataReady = true;
+          state._base = captureBase(state.sales, state.products, data._rev);
           state.customers = data.customers || [];
           state.payments = data.payments || [];
           state.breadLog = data.breadLog || [];
@@ -523,13 +525,23 @@ export function load() {
     }
   }
 
+export function cloudPayload() {
+  return { products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, _rev: state._rev };
+}
+
+/** Son bilinen sunucu sürümünün 'tabanı' (3 yönlü birleştirme için). */
+export function markSynced() {
+  state._base = captureBase(state.sales, state.products, state._rev);
+}
+
 export function save() {
     state._rev = (state._rev || 0) + 1;
     checkDataSize();
     if (state.cloudEnabled) {
       if (!state.docRef) return;
       state.suppressNextSnapshot = true;
-      state.docRef.set({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, _rev: state._rev }, { merge: true }).catch((e) => {
+      markSynced();
+      state.docRef.set(cloudPayload(), { merge: true }).catch((e) => {
         console.error("Bulut kaydetme hatası", e);
         setSyncStatus("error");
         registerBackgroundSync();
@@ -542,6 +554,54 @@ export function save() {
       }
     }
   }
+
+/**
+ * Kritik işlemler (satış, iade, iptal) için çok cihazlı güvenli kayıt.
+ * Çevrimiçiyse transaction ile sunucudaki sürümü okur; başka cihaz arada yazmışsa
+ * satışları ve stok farklarını birleştirir (bkz. 56-sale-sync.js). Çevrimdışıysa
+ * veya transaction başarısız olursa eski `save()` davranışına döner.
+ */
+export async function saveWithMerge() {
+  if (!state.cloudEnabled || !state.docRef || !state.db || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+    save();
+    return;
+  }
+  state._rev = (state._rev || 0) + 1;
+  checkDataSize();
+  state.suppressNextSnapshot = true;
+  let mergedLocally = false;
+  try {
+    const outcome = await state.db.runTransaction(async (tx) => {
+      const snap = await tx.get(state.docRef);
+      const server = snap.exists ? snap.data() : null;
+      const payload = cloudPayload();
+      let merged = false;
+      if (server && state._base && hasConflict(state._base, server._rev)) {
+        payload.sales = mergeSales(state._base, state.sales, server.sales);
+        payload.products = mergeProducts(state._base, state.products, server.products);
+        payload._rev = Math.max(state._rev, (Number(server._rev) || 0) + 1);
+        merged = true;
+      }
+      tx.set(state.docRef, payload, { merge: true });
+      return { merged, payload };
+    });
+    if (outcome.merged) {
+      state.sales = outcome.payload.sales;
+      state.products = outcome.payload.products;
+      state._rev = outcome.payload._rev;
+      state.suppressNextSnapshot = false;
+      mergedLocally = true;
+    }
+    markSynced();
+    setSyncStatus("connected");
+  } catch (e) {
+    console.warn("Güvenli kayıt başarısız, normal kayda dönülüyor", e && (e.code || e.message));
+    state._rev -= 1; // save() yeniden artıracak
+    save();
+    return;
+  }
+  if (mergedLocally) renderAll(); // kayıt bitti; çizim hatası kaydı etkilemesin
+}
 
 export function registerBackgroundSync() {
     if (!("serviceWorker" in navigator) || !("SyncManager" in window)) return;

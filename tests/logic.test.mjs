@@ -11,6 +11,7 @@
 import assert from "assert";
 import "./setup-globals.mjs";
 import { state } from "../js/00-state.js";
+import { captureBase, mergeSales, mergeProducts, hasConflict } from "../js/56-sale-sync.js";
 import { splitSalesForArchive, mergeSalesById, periodNeedsArchive } from "../js/55-sales-archive.js";
 import { buildAuditEntry, buildErrorEntry, errorKey } from "../js/54-audit-store.js";
 import { calcSellingPrice, formatMoney, formatQty, formatTL } from "../js/02-utils.js";
@@ -1478,7 +1479,7 @@ test("Kurallar: save() her alanı çalışan kurallarında tanımlı (kasiyer ka
   const fs = await import("fs");
   const rules = fs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
-  const m = core.match(/state\.docRef\.set\(\{([^}]*)\}, \{ merge: true \}\)/);
+  const m = core.match(/export function cloudPayload\(\) \{\s*return \{([^}]*)\};/);
   assert.ok(m, "save() alan listesi bulunamadı");
   const keys = m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean);
   assert.ok(keys.length > 15);
@@ -1760,6 +1761,48 @@ test("arşiv: yalnız 'Tümü' dönemi arşivden okur", () => {
   assert.strictEqual(periodNeedsArchive("all"), true);
   assert.strictEqual(periodNeedsArchive("month"), false);
   assert.strictEqual(periodNeedsArchive("today"), false);
+});
+
+// ---- çok cihazlı birleştirme ----
+console.log("\n📦 56-sale-sync.js");
+test("birleştirme: iki kasa aynı anda satınca ikisinin satışı ve stok düşüşü korunur", () => {
+  const baseProducts = [{ id: "p1", name: "Süt", qty: 10 }];
+  const base = captureBase([], baseProducts, 5);
+  // Kasa A: 2 adet sattı (yerel)
+  const localProducts = [{ id: "p1", name: "Süt", qty: 8 }];
+  const localSales = [{ id: "sA", total: 20 }];
+  // Sunucu: Kasa B zaten 3 adet satıp yazmış
+  const serverProducts = [{ id: "p1", name: "Süt", qty: 7 }];
+  const serverSales = [{ id: "sB", total: 30 }];
+  assert.strictEqual(hasConflict(base, 6), true);
+  const sales = mergeSales(base, localSales, serverSales);
+  const products = mergeProducts(base, localProducts, serverProducts);
+  assert.deepStrictEqual(sales.map((s) => s.id).sort(), ["sA", "sB"]);
+  assert.strictEqual(products[0].qty, 5); // 10 − 2 − 3
+});
+test("birleştirme: çakışma yoksa rev eşit", () => {
+  assert.strictEqual(hasConflict(captureBase([], [], 7), 7), false);
+});
+test("birleştirme: aynı satış kimliği iki kez eklenmez (çift kayıt koruması)", () => {
+  const base = captureBase([], [], 1);
+  const out = mergeSales(base, [{ id: "s1" }], [{ id: "s1" }]);
+  assert.strictEqual(out.length, 1);
+});
+test("birleştirme: bizim iptal ettiğimiz satış sunucudan da kalkar, başkasının satışı kalır", () => {
+  const base = captureBase([{ id: "s1" }, { id: "s2" }], [], 1);
+  const out = mergeSales(base, [{ id: "s2" }], [{ id: "s1" }, { id: "s2" }, { id: "s3" }]);
+  assert.deepStrictEqual(out.map((s) => s.id).sort(), ["s2", "s3"]);
+});
+test("birleştirme: stok negatife düşmez, yerel fiyat/ad değişikliği korunur", () => {
+  const base = captureBase([], [{ id: "p1", qty: 3 }], 1);
+  const out = mergeProducts(base, [{ id: "p1", name: "Yeni ad", qty: 0 }], [{ id: "p1", name: "Eski", qty: 1 }]);
+  assert.strictEqual(out[0].qty, 0);
+  assert.strictEqual(out[0].name, "Yeni ad");
+});
+test("birleştirme: yerelde eklenen ürün korunur, başka cihazın eklediği ürün kalır, bizim sildiğimiz gider", () => {
+  const base = captureBase([], [{ id: "a", qty: 1 }, { id: "b", qty: 1 }], 1);
+  const out = mergeProducts(base, [{ id: "a", qty: 1 }, { id: "yeni", qty: 4 }], [{ id: "a", qty: 1 }, { id: "b", qty: 1 }, { id: "baska", qty: 2 }]);
+  assert.deepStrictEqual(out.map((p) => p.id).sort(), ["a", "baska", "yeni"]);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
