@@ -15,8 +15,10 @@ if (!/match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/.test(text))
 const audit = text.match(/match \/denetim\/\{entry\}\s*\{[\s\S]*?\n      \}/);
 if (!audit) errors.push("denetim koleksiyonu kuralı yok");
 else {
-  if (!/allow update, delete: if false;/.test(audit[0])) errors.push("denetim kaydı değiştirilebilir/silinebilir durumda");
-  if (/allow[^;]*\b(update|delete)\b[^;]*:\s*if\s+(?!false)/.test(audit[0].replace(/allow update, delete: if false;/, ""))) errors.push("denetimde update/delete izni var");
+  if (!/allow update: if false;/.test(audit[0])) errors.push("denetim kaydı değiştirilebilir durumda");
+  // silme yalnız hesap silme işaretiyle mümkün olmalı
+  if (!/allow delete: if deletingAccount\(id\);/.test(audit[0])) errors.push("denetim silme kuralı yalnız deletingAccount olmalı");
+  if (/allow[^;]*\b(create, update|update, delete|write)\b/.test(audit[0])) errors.push("denetimde geniş yazma izni var");
 }
 if (!/coll != 'denetim'/.test(text)) errors.push("alt koleksiyon joker kuralı denetim kaydını dışlamıyor (sahip silebilir)");
 for (const must of ["loyaltyClaims", "loyaltyCards", "staffAccess", "customerAccounts"]) {

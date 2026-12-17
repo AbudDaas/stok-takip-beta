@@ -70,7 +70,7 @@ export function getArchivedSales() {
 }
 
 function canUseArchive() {
-  return !!(state.cloudEnabled && state.docRef && !state.viewingBranchUid);
+  return !!(state.cloudEnabled && state.docRef && !state.viewingBranchUid && !state._accountDeleting);
 }
 
 function isOwnerDevice() {

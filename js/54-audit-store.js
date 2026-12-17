@@ -85,7 +85,7 @@ function saveLocal(entry) {
 }
 
 function writeCloud(collection, entry, onFail) {
-  if (!(state.cloudEnabled && state.docRef)) return false;
+  if (!(state.cloudEnabled && state.docRef) || state._accountDeleting) return false;
   try {
     state.docRef.collection(collection).doc(entry.id).set(entry).catch((e) => {
       state.auditWriteError = (e && e.code) || "error";

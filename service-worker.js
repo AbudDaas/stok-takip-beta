@@ -1,5 +1,5 @@
 // Sürüm: çekirdek dosyalar değiştiğinde bu numarayı artır (eski önbellek otomatik silinir).
-const VERSION = "v44";
+const VERSION = "v46";
 const CACHE_NAME = "bakkal-stok-" + VERSION;
 const SHARED_PHOTO_CACHE = "shared-photo-cache";
 
@@ -50,6 +50,7 @@ const CORE_ASSETS = [
   "./js/55-sales-archive.js",
   "./js/56-sale-sync.js",
   "./js/57-count-session.js",
+  "./js/58-account-deletion.js",
   "./js/26-case-units.js",
   "./js/27-currency.js",
   "./js/28-order-planning.js",
@@ -226,7 +227,7 @@ self.addEventListener("fetch", (event) => {
   // Katalog ve müşteri kartı sayfaları ayrı sayfalardır: bunlara ASLA uygulama kabuğu verilmez
   // (yoksa müşteri QR'ı okutunca işletme uygulamasının ana sayfasını görürdü).
   if (event.request.mode === "navigate") {
-    const standalone = /\/(katalog|kart)\.html$/.test(url.pathname);
+    const standalone = /\/(katalog|kart|yasal)\.html$/.test(url.pathname);
     event.respondWith(networkFirst(event.request, standalone ? null : "./index.html"));
     return;
   }

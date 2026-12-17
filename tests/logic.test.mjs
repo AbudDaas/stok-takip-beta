@@ -11,6 +11,7 @@
 import assert from "assert";
 import "./setup-globals.mjs";
 import { state } from "../js/00-state.js";
+import { deletionBlockedReason, deletionPhrase, phraseMatches, chunk, SUBCOLLECTIONS } from "../js/58-account-deletion.js";
 import { startCountDraft, setCounted, countProgress, planCountApply } from "../js/57-count-session.js";
 import { captureBase, mergeSales, mergeProducts, hasConflict, serializeBase, deserializeBase, savePending, loadPending, clearPending } from "../js/56-sale-sync.js";
 import { splitSalesForArchive, mergeSalesById, periodNeedsArchive } from "../js/55-sales-archive.js";
@@ -1895,6 +1896,29 @@ test("çevrimdışı: bekleyen değişiklik saklanır, okunur, silinir; bozuk ka
   } finally {
     globalThis.localStorage = prev;
   }
+});
+
+// ---- hesap silme ----
+console.log("\n📦 58-account-deletion.js");
+test("hesap silme: yalnız bağımsız işletme sahibi silebilir", () => {
+  const ok = { accountType: "standalone", isStaff: false, hasChainOwner: false, viewingBranch: false, cloudEnabled: true };
+  assert.strictEqual(deletionBlockedReason(ok), null);
+  assert.strictEqual(deletionBlockedReason({ ...ok, isStaff: true }), "staff");
+  assert.strictEqual(deletionBlockedReason({ ...ok, accountType: "patron" }), "chain");
+  assert.strictEqual(deletionBlockedReason({ ...ok, hasChainOwner: true }), "chain");
+  assert.strictEqual(deletionBlockedReason({ ...ok, viewingBranch: true }), "branch");
+  assert.strictEqual(deletionBlockedReason({ ...ok, cloudEnabled: false }), "cloud");
+});
+test("hesap silme: onay kelimesi dile göre, büyük/küçük harf ve boşluk önemsiz", () => {
+  assert.strictEqual(deletionPhrase("tr"), "SİL");
+  assert.strictEqual(phraseMatches(" sil ", "tr"), true);
+  assert.strictEqual(phraseMatches("delete", "en"), true);
+  assert.strictEqual(phraseMatches("sil", "en"), false);
+  assert.strictEqual(phraseMatches("", "tr"), false);
+});
+test("hesap silme: parçalama ve alt koleksiyon listesi arşiv/denetim/hata/yedek içerir", () => {
+  assert.deepStrictEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  for (const c of ["satislar", "denetim", "hatalar", "backups", "stokHareketleri"]) assert.ok(SUBCOLLECTIONS.includes(c));
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

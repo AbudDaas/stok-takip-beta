@@ -9,6 +9,13 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && request.auth.uid == "NaVl26qq6kXas90Qm9e2kCZDaIp2"; }
     function isSelf(id) { return signedIn() && request.auth.uid == id; }
 
+    // Hesap silme: sahip önce işletme belgesine accountDeleting=true yazar; bundan sonra
+    // (yalnız o zaman) değiştirilemez denetim/hata kayıtları ve işletme belgesi silinebilir.
+    function deletingAccount(biz) {
+      return isSelf(biz)
+        && get(/databases/$(database)/documents/isletmeler/$(biz)).data.get('accountDeleting', false) == true;
+    }
+
     // Kapatılmış (silinmiş) şubenin kendi hesabı artık okuyamaz/yazamaz
     function notClosed(res) { return res == null || res.data.get('accountDisabled', false) != true; }
 
@@ -76,7 +83,12 @@ service cloud.firestore {
                     || (isChainOwnerOf(resource)
                         && request.resource.data.get('chainOwnerUid', '') == request.auth.uid);
 
-      allow delete: if isAdmin();
+      // Silme: yalnız admin; ya da bağımsız (şubesiz/patronsuz) işletme sahibi, hesap silme işaretiyle
+      allow delete: if isAdmin()
+                    || (isSelf(id)
+                        && resource.data.get('accountDeleting', false) == true
+                        && resource.data.get('accountType', 'standalone') == 'standalone'
+                        && !('chainOwnerUid' in resource.data));
 
       // çalışan: stok hareketi yazar/okur; yedekler ve gizli (gizli/fiscal) belgelere ERİŞEMEZ
       match /stokHareketleri/{m} {
@@ -97,7 +109,8 @@ service cloud.firestore {
           && request.resource.data.get('details', '') is string && request.resource.data.get('details', '').size() <= 600
           && request.resource.data.get('uid', request.auth.uid) == request.auth.uid
           && entry == request.resource.data.id;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if deletingAccount(id);
       }
 
       // Hata kaydı: istemci hataları (ekleme-only), okuma sahip/admin
@@ -107,7 +120,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['id','timestamp','message','source','line','col','stack','page','uid'])
           && request.resource.data.message is string && request.resource.data.message.size() <= 300
           && entry == request.resource.data.id;
-        allow update, delete: if isAdmin();
+        allow update: if isAdmin();
+        allow delete: if isAdmin() || deletingAccount(id);
       }
 
       // yedekler, stokHareketleri ve diğer tüm alt koleksiyonlar (sahip / patron / admin)

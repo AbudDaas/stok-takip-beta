@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gizlilik, KVKK ve Kullanım Şartları</title>
+<style>
+  :root{--bg:#F6F2EB;--surface:#FFFDF9;--text:#2A211B;--muted:#6B5E54;--accent:#A9553A;--border:#E6DDD0}
+  @media (prefers-color-scheme:dark){:root{--bg:#1B1612;--surface:#241D18;--text:#F1E8DD;--muted:#B8AB9E;--accent:#C6704A;--border:#3A2F27}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-family:Georgia,serif;font-size:1.6rem;margin:.2em 0 .6em}
+  h2{font-size:1.15rem;margin:1.6em 0 .4em;color:var(--accent)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+  .tabs button{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+  .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  section.lang{display:none} section.lang.on{display:block}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin:10px 0}
+  .warn{background:#FFF1D6;color:#5A3B00;border:1px solid #E9C77B;border-radius:12px;padding:10px 14px;margin:12px 0;display:none}
+  table{border-collapse:collapse;width:100%;font-size:.92rem} th,td{border:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+  [dir=rtl]{text-align:right} [dir=rtl] th,[dir=rtl] td{text-align:right}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./">← Uygulamaya dön / Back / رجوع</a></p>
+  <div id="fillWarn" class="warn"><strong>Yayın öncesi uyarı:</strong> Aşağıdaki işletme bilgileri (unvan, e-posta, adres) henüz doldurulmadı. <code>yasal.html</code> içindeki <code>BILGI</code> bölümünü doldur ve metni bir avukata gözden geçirt.</div>
+  <div class="tabs" role="tablist">
+    <button data-l="tr" class="on">Türkçe</button><button data-l="en">English</button><button data-l="ar">العربية</button>
+  </div>
+
+<!-- ===================== TÜRKÇE ===================== -->
+<section class="lang on" id="l-tr" lang="tr">
+  <h1>Gizlilik, KVKK Aydınlatma ve Kullanım Şartları</h1>
+  <p class="card">Son güncelleme: <span class="upd"></span> · Hizmet sağlayıcı: <b class="unvan"></b> · İletişim: <b class="eposta"></b> · Adres: <span class="adres"></span></p>
+
+  <h2>1. Biz kimiz, hangi rolde çalışıyoruz?</h2>
+  <p>Bu uygulama; küçük ve orta ölçekli işletmelerin stok, kasa, veresiye, tedarik ve müşteri sadakat işlerini yönetmesi için bir yazılım hizmetidir. İşletme sahibinin kendi müşterileri, ürünleri ve satışları hakkında girdiği veriler bakımından <b>işletme sahibi "veri sorumlusu"</b>, biz ise onun adına veriyi barındıran <b>"veri işleyen"</b>iz. İşletme sahibinin hesabı (e-posta, şifre) bakımından ise biz veri sorumlusuyuz.</p>
+
+  <h2>2. Hangi verileri işliyoruz?</h2>
+  <table>
+    <tr><th>Veri</th><th>Kimin verisi</th><th>Neden</th></tr>
+    <tr><td>E-posta, şifre (şifreli), giriş kayıtları</td><td>İşletme sahibi, çalışan</td><td>Hesap açmak ve giriş</td></tr>
+    <tr><td>Ürün, stok, fiyat, satış, gider, tedarikçi kayıtları</td><td>İşletme</td><td>Hizmetin ana işlevi</td></tr>
+    <tr><td>Ad, telefon, veresiye/sadakat bilgisi</td><td>İşletmenin müşterileri</td><td>Veresiye takibi, damga/puan kartı</td></tr>
+    <tr><td>Çalışan adı, rolü, yetkileri, işlem geçmişi</td><td>Çalışanlar</td><td>Yetki ve denetim kaydı</td></tr>
+    <tr><td>İşletme konumu; katalog müşterisinin isteğe bağlı kayıtlı konumu</td><td>İşletme, katalog müşterisi</td><td>Teslimat/mesafe hesabı</td></tr>
+    <tr><td>Ürün fotoğrafları, logo</td><td>İşletme</td><td>Katalog ve ürün görseli</td></tr>
+    <tr><td>Hata kayıtları (tarayıcı hatası, sayfa, cihaz bilgisi)</td><td>Kullanıcılar</td><td>Hataları bulmak ve düzeltmek</td></tr>
+  </table>
+
+  <h2>3. Yapay zekâ özellikleri</h2>
+  <p>Fotoğraftan ürün tanıma, günlük öneriler ve trend taraması özellikleri, gönderdiğin ürün fotoğraflarını/adlarını ve ilgili özet verileri Google Gemini'ye iletir. Bu özellikleri kullanmak isteğe bağlıdır; kullanmazsan bu veriler gönderilmez. Yapay zekâ çıktıları öneridir, karar senindir.</p>
+
+  <h2>4. Verileri kimlerle paylaşıyoruz?</h2>
+  <p>Satmıyoruz ve reklam için kullanmıyoruz. Hizmeti çalıştırmak için şu alt işleyenler kullanılır: <b>Google (Firebase Authentication, Cloud Firestore; Gemini)</b> — kimlik doğrulama, veritabanı ve yapay zekâ; <b>Cloudflare (Workers, R2)</b> — görsel depolama ve yardımcı servisler. Bu sağlayıcıların sunucuları yurt dışında olabilir; bu nedenle KVKK kapsamında yurt dışına aktarım söz konusudur. Yasal zorunluluk halinde yetkili makamlarla paylaşılabilir.</p>
+
+  <h2>5. Saklama süresi</h2>
+  <p>Veriler hesabın açık olduğu sürece saklanır. Hesabı sildiğinde (Ayarlar → Hesabı ve Verileri Sil) işletme verileri, yedekler, denetim ve hata kayıtları, çalışan erişim kayıtları ve damga kartları silinir. Ürün fotoğrafları depolama tarafında ayrıca silinir; talep halinde <span class="eposta"></span> adresine yazman yeterlidir. Yasal olarak saklamamız gereken kayıtlar (ör. fatura) ilgili süre boyunca ayrıca tutulabilir.</p>
+
+  <h2>6. KVKK madde 11 kapsamındaki haklarınız</h2>
+  <p>Verinizin işlenip işlenmediğini öğrenme, bilgi talep etme, amacına uygun kullanılıp kullanılmadığını öğrenme, aktarılan kişileri bilme, düzeltme, silme/yok etme, aktarılan üçüncü kişilere bildirilmesini isteme, otomatik analiz sonucuna itiraz etme ve zarar halinde tazminat isteme haklarına sahipsiniz. Başvuru: <b class="eposta"></b>. İşletme müşterisiyseniz önce ilgili işletmeye başvurun; işletme veri sorumlusudur.</p>
+
+  <h2>7. İşletme sahibinin yükümlülükleri</h2>
+  <p>İşletme sahibi, müşterilerinden (veresiye, sadakat kartı vb.) topladığı kişisel veriler için kendi müşterilerine <b>aydınlatma yapmak</b>, gerekli yerlerde <b>açık rıza</b> almak ve verileri hukuka uygun kullanmakla yükümlüdür. Uygulamadaki sadakat kartı sayfası kısa bir aydınlatma notu ve bu sayfaya bağlantı içerir.</p>
+
+  <h2>8. Güvenlik</h2>
+  <p>Veriler aktarım sırasında şifrelenir; erişim kuralları ile işletmeler birbirinin verisini göremez; kritik işlemler değiştirilemez denetim kaydına yazılır. Hiçbir sistem %100 güvenli değildir; bir ihlal fark edersen <span class="eposta"></span> adresine hemen bildir.</p>
+
+  <h2>9. Kullanım şartları</h2>
+  <ul>
+    <li>Hizmeti yalnızca yasalara uygun ticari faaliyetinde kullanırsın; hesabını ve şifreni güvende tutarsın.</li>
+    <li>Girdiğin verilerin doğruluğundan ve mali/vergisel yükümlülüklerinden (fatura, KDV vb.) sen sorumlusun; uygulama muhasebe veya hukuki danışmanlık yerine geçmez.</li>
+    <li>Hizmeti kötüye kullanmak, başkasının verisine erişmeye çalışmak, güvenliği aşmaya çalışmak yasaktır; hesap askıya alınabilir.</li>
+    <li>Hizmeti kesintisiz ve hatasız sunmayı hedefleriz ama garanti etmeyiz; verilerini düzenli yedeklemen önerilir (Ayarlar → Yedeği indir).</li>
+    <li>Ücretli planlar ve ödeme koşulları, plan seçilirken ayrıca gösterilir. Aboneliğini dilediğin zaman iptal edebilirsin; iptalden sonra verilerin silme talebine kadar salt okunur saklanır.</li>
+    <li>Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda işletmenin/şirketin bulunduğu yer mahkemeleri yetkilidir. Şartlar değiştiğinde güncel metin burada yayınlanır.</li>
+  </ul>
+</section>
+
+<!-- ===================== ENGLISH ===================== -->
+<section class="lang" id="l-en" lang="en">
+  <h1>Privacy, Data Protection and Terms of Use</h1>
+  <p class="card">Last updated: <span class="upd"></span> · Provider: <b class="unvan"></b> · Contact: <b class="eposta"></b> · Address: <span class="adres"></span></p>
+  <h2>1. Roles</h2>
+  <p>This is a software service for small and medium businesses to manage stock, cash register, credit accounts, suppliers and customer loyalty. For the data a business owner enters about their own customers, products and sales, the <b>business owner is the data controller</b> and we act as the <b>data processor</b>. For the owner's own account data (email, password) we are the controller.</p>
+  <h2>2. Data we process</h2>
+  <p>Account data (email, hashed password); products, stock, prices, sales, expenses, suppliers; names, phone numbers and loyalty/credit balances of the business's customers; staff names, roles and action history; business location and optional saved location of catalog customers; product photos and logo; error logs (browser error, page, device).</p>
+  <h2>3. AI features</h2>
+  <p>Photo product recognition, daily suggestions and trend scanning send the photos/names and summary data you choose to Google Gemini. These features are optional. AI output is a suggestion; the decision is yours.</p>
+  <h2>4. Sharing</h2>
+  <p>We do not sell data or use it for advertising. Sub-processors: <b>Google (Firebase Authentication, Cloud Firestore, Gemini)</b> and <b>Cloudflare (Workers, R2)</b>. Servers may be outside your country (international transfer). Data may be disclosed to authorities where required by law.</p>
+  <h2>5. Retention and deletion</h2>
+  <p>Data is kept while the account is open. Deleting the account (Settings → Delete Account and Data) removes business data, backups, audit and error logs, staff access records and loyalty cards. Product photos are removed on request at <span class="eposta"></span>. Records we must keep by law (e.g. invoices) may be retained for the legal period.</p>
+  <h2>6. Your rights</h2>
+  <p>You may request access, correction, deletion, restriction and objection, and lodge a complaint with your data protection authority (in Türkiye: KVKK). Contact <b class="eposta"></b>. If you are a customer of a business, contact that business first; it is the controller.</p>
+  <h2>7. Terms</h2>
+  <ul>
+    <li>Use the service only for lawful business activity and keep your password safe.</li>
+    <li>You are responsible for the accuracy of your data and for tax/accounting obligations; the app is not accounting or legal advice.</li>
+    <li>Abuse, attempts to access others' data or bypass security are prohibited and may lead to suspension.</li>
+    <li>We aim for reliable service but do not guarantee uninterrupted operation; back up your data regularly.</li>
+    <li>Paid plans and payment terms are shown when you choose a plan. You may cancel anytime; afterwards data is kept read-only until you request deletion.</li>
+    <li>These terms are governed by the laws of the Republic of Türkiye; the courts of the provider's location have jurisdiction.</li>
+  </ul>
+</section>
+
+<!-- ===================== العربية ===================== -->
+<section class="lang" id="l-ar" lang="ar" dir="rtl">
+  <h1>الخصوصية وحماية البيانات وشروط الاستخدام</h1>
+  <p class="card">آخر تحديث: <span class="upd"></span> · مزوّد الخدمة: <b class="unvan"></b> · التواصل: <b class="eposta"></b> · العنوان: <span class="adres"></span></p>
+  <h2>١. الأدوار</h2>
+  <p>هذه خدمة برمجية للمنشآت الصغيرة والمتوسطة لإدارة المخزون والصندوق والديون والموردين وولاء العملاء. بالنسبة للبيانات التي يدخلها صاحب النشاط عن عملائه ومنتجاته ومبيعاته، فإن <b>صاحب النشاط هو المسؤول عن البيانات</b> ونحن <b>معالِج البيانات</b>. أما بيانات حساب صاحب النشاط نفسه (البريد وكلمة المرور) فنحن المسؤولون عنها.</p>
+  <h2>٢. البيانات التي نعالجها</h2>
+  <p>بيانات الحساب (البريد وكلمة مرور مشفّرة)، المنتجات والمخزون والأسعار والمبيعات والمصاريف والموردون، أسماء وأرقام هواتف عملاء المنشأة وأرصدة الولاء/الدين، أسماء الموظفين وأدوارهم وسجل عملياتهم، موقع المنشأة والموقع المحفوظ اختيارياً لعميل الكتالوج، صور المنتجات والشعار، وسجلات الأخطاء.</p>
+  <h2>٣. ميزات الذكاء الاصطناعي</h2>
+  <p>التعرف على المنتجات من الصور والاقتراحات اليومية ومسح الاتجاهات ترسل الصور/الأسماء والبيانات الملخصة التي تختارها إلى Google Gemini. هذه الميزات اختيارية، ومخرجاتها اقتراحات والقرار لك.</p>
+  <h2>٤. المشاركة</h2>
+  <p>لا نبيع البيانات ولا نستخدمها للإعلانات. المعالجون الفرعيون: <b>Google (Firebase وCloud Firestore وGemini)</b> و<b>Cloudflare (Workers وR2)</b>. قد تكون الخوادم خارج بلدك. قد تُفصح البيانات للجهات المختصة عند الإلزام القانوني.</p>
+  <h2>٥. الاحتفاظ والحذف</h2>
+  <p>تُحفظ البيانات ما دام الحساب مفتوحاً. عند حذف الحساب (الإعدادات ← حذف الحساب والبيانات) تُحذف بيانات المنشأة والنسخ الاحتياطية وسجلات التدقيق والأخطاء وصلاحيات الموظفين وبطاقات الولاء. تُحذف صور المنتجات عند الطلب على <span class="eposta"></span>. قد نحتفظ بسجلات يلزم القانون حفظها (كالفواتير) للمدة القانونية.</p>
+  <h2>٦. حقوقك</h2>
+  <p>يحق لك طلب الاطلاع والتصحيح والحذف والاعتراض وتقديم شكوى للجهة المختصة بحماية البيانات (في تركيا: KVKK). للتواصل: <b class="eposta"></b>. إذا كنت عميلاً لمنشأة فتواصل معها أولاً لأنها المسؤولة عن بياناتك.</p>
+  <h2>٧. الشروط</h2>
+  <ul>
+    <li>استخدم الخدمة لنشاط تجاري مشروع فقط واحمِ كلمة المرور.</li>
+    <li>أنت مسؤول عن صحة بياناتك والتزاماتك الضريبية والمحاسبية؛ التطبيق ليس استشارة محاسبية أو قانونية.</li>
+    <li>يُمنع إساءة الاستخدام أو محاولة الوصول إلى بيانات الآخرين أو تجاوز الأمان، وقد يؤدي ذلك إلى تعليق الحساب.</li>
+    <li>نسعى لخدمة موثوقة دون ضمان عمل متواصل؛ يُنصح بنسخ احتياطي منتظم.</li>
+    <li>تُعرض الخطط المدفوعة وشروط الدفع عند اختيار الخطة. يمكنك الإلغاء في أي وقت وتبقى بياناتك للقراءة فقط حتى طلب الحذف.</li>
+    <li>تخضع هذه الشروط لقوانين الجمهورية التركية، وتختص محاكم مقر مزوّد الخدمة.</li>
+  </ul>
+</section>
+</main>
+<script>
+  // ===== BURAYI DOLDUR (yayından önce) =====
+  var BILGI = {
+    unvan: "[ŞİRKET / KİŞİ ADI]",
+    eposta: "[DESTEK E-POSTASI]",
+    adres: "[ADRES, ŞEHİR]",
+    guncelleme: "17.12.2026"
+  };
+  // =========================================
+  var unfilled = false;
+  ["unvan", "eposta", "adres"].forEach(function (k) {
+    if (/^\[/.test(BILGI[k])) unfilled = true;
+    document.querySelectorAll("." + k).forEach(function (el) { el.textContent = BILGI[k]; });
+  });
+  document.querySelectorAll(".upd").forEach(function (el) { el.textContent = BILGI.guncelleme; });
+  if (unfilled) document.getElementById("fillWarn").style.display = "block";
+  function show(l) {
+    document.querySelectorAll("section.lang").forEach(function (s) { s.classList.toggle("on", s.id === "l-" + l); });
+    document.querySelectorAll(".tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.l === l); });
+    document.documentElement.lang = l;
+  }
+  document.querySelectorAll(".tabs button").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.l); }); });
+  var q = (new URLSearchParams(location.search).get("lang") || (navigator.language || "tr").slice(0, 2));
+  if (["tr", "en", "ar"].indexOf(q) >= 0) show(q);
+</script>
+</body>
+</html>

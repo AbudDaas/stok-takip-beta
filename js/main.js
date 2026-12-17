@@ -14,6 +14,7 @@ import { initHome } from './51-home-dashboard.js';
 import { initCustomerLoyaltyCRM } from './52-customer-loyalty.js';
 import { initErrorReporting, flushPendingAudit } from './54-audit-store.js';
 import { runSalesArchive } from './55-sales-archive.js';
+import { openDeleteAccountModal, closeDeleteAccountModal, confirmDeleteAccount } from './58-account-deletion.js';
 import { initOwnerConsole } from './40-owner-console.js';
 import { renderStockCompare, toggleChainFinance } from './39-chain-dashboard.js';
 import { connectPrinterClick, printTestReceipt, renderReceiptSettings, saveReceiptSettings, toggleReceipt } from './38-receipt.js';
@@ -390,6 +391,9 @@ document.addEventListener("waste-changed", () => {
 });
 document.getElementById("saveCashOpeningBtn").addEventListener("click", saveCashOpening);
 document.getElementById("saveCashMoveBtn").addEventListener("click", saveCashMove);
+document.getElementById("openDeleteAccountBtn").addEventListener("click", openDeleteAccountModal);
+document.getElementById("closeDeleteAccountBtn").addEventListener("click", closeDeleteAccountModal);
+document.getElementById("confirmDeleteAccountBtn").addEventListener("click", confirmDeleteAccount);
 document.addEventListener("cash-opening-changed", renderAll);
 document.getElementById("migrateImagesBtn").addEventListener("click", runImageMigration);
 installImageErrorGuard();
