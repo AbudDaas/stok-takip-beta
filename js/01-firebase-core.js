@@ -8,7 +8,7 @@ import { lookupStaffAccess } from './49-staff-accounts.js';
 import { checkOnboarding } from './19-onboarding.js';
 import { renderAll } from './20-navigation.js';
 import { checkDataSize, validateBackup } from './43-data-guard.js';
-import { captureBase, mergeSales, mergeProducts, hasConflict } from './56-sale-sync.js';
+import { captureBase, mergeSales, mergeProducts, hasConflict, savePending, loadPending, clearPending } from './56-sale-sync.js';
 
 export function locale() {
     const lang = window.i18n.getLang();
@@ -243,6 +243,9 @@ export function attachFirestoreListener() {
           state.suppressNextSnapshot = false;
           return;
         }
+        // Çevrimdışıyken yapılan, henüz gönderilmemiş değişiklikler varsa sunucu
+        // görüntüsü onları ezmesin; bağlanınca birleştirilerek gönderilir (flushOffline).
+        if (state._offlineDirty) return;
         // Eski hesap ama işletme kaydı yok (sunucuda silinmiş): yeni boş işletme AÇMA, oturumu kapat.
         // Yeni kayıt olanlar (1 saatten genç hesap) ve çevrimdışı önbellek okumaları muaftır.
         if (!snap.exists && !snap.metadata.fromCache && !state.viewingBranchUid && state.currentUser && state.currentUser.uid !== state.ADMIN_UID) {
@@ -353,6 +356,8 @@ export function attachFirestoreListener() {
           state.staffMembers = data.staffMembers || [];
           state.ownerPin = data.ownerPin || "";
           state.masterCatalog = data.masterCatalog || [];
+          // Uygulama çevrimdışıyken kapanmış olabilir: bekleyen değişiklikleri geri yükle
+          setTimeout(restorePendingOffline, 0);
         } else if (snap.metadata.fromCache) {
           // KRİTİK GÜVENLİK KONTROLÜ: Bu anlık görüntü henüz sunucudan değil,
           // cihazın YEREL ÖNBELLEĞİNDEN geliyor (örn. telefon ilk kez açıldığında,
@@ -529,6 +534,45 @@ export function cloudPayload() {
   return { products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, _rev: state._rev };
 }
 
+function pendingScope() {
+  return state.docRef && state.docRef.path ? state.docRef.path : "yerel";
+}
+
+/** İnternet yokken: değişiklik cihazda saklanır (Firestore kuyruğu belgenin tamamını ezerdi). */
+function storePendingOffline() {
+  if (!state._offlineDirty) {
+    // ilk çevrimdışı kayıtta taban zaten son sunucu sürümünü gösteriyor; dokunma
+    state._offlineDirty = true;
+  }
+  savePending(pendingScope(), cloudPayload(), state._base);
+  setSyncStatus("offline");
+}
+
+/** Açılışta: önceki oturumdan kalan gönderilmemiş değişiklikleri geri yükler ve gönderir. */
+export function restorePendingOffline() {
+  if (!state.docRef || state._offlineDirty) return;
+  const pending = loadPending(pendingScope());
+  if (!pending) return;
+  Object.keys(pending.payload).forEach((k) => {
+    state[k] = pending.payload[k];
+  });
+  state._base = pending.base;
+  state._offlineDirty = true;
+  renderAll();
+  flushOffline();
+}
+
+/** Bağlantı gelince: bekleyen değişiklikleri sunucu sürümüyle birleştirerek gönderir. */
+export async function flushOffline() {
+  if (!state._offlineDirty || !state.cloudEnabled || !state.docRef) return false;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  const ok = await saveWithMerge({ noFallback: true });
+  if (!ok) return false;
+  state._offlineDirty = false;
+  clearPending(pendingScope());
+  return true;
+}
+
 /** Son bilinen sunucu sürümünün 'tabanı' (3 yönlü birleştirme için). */
 export function markSynced() {
   state._base = captureBase(state.sales, state.products, state._rev);
@@ -539,6 +583,10 @@ export function save() {
     checkDataSize();
     if (state.cloudEnabled) {
       if (!state.docRef) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        storePendingOffline();
+        return;
+      }
       state.suppressNextSnapshot = true;
       markSynced();
       state.docRef.set(cloudPayload(), { merge: true }).catch((e) => {
@@ -561,10 +609,10 @@ export function save() {
  * satışları ve stok farklarını birleştirir (bkz. 56-sale-sync.js). Çevrimdışıysa
  * veya transaction başarısız olursa eski `save()` davranışına döner.
  */
-export async function saveWithMerge() {
+export async function saveWithMerge(opts = {}) {
   if (!state.cloudEnabled || !state.docRef || !state.db || (typeof navigator !== "undefined" && navigator.onLine === false)) {
     save();
-    return;
+    return false;
   }
   state._rev = (state._rev || 0) + 1;
   checkDataSize();
@@ -597,10 +645,19 @@ export async function saveWithMerge() {
   } catch (e) {
     console.warn("Güvenli kayıt başarısız, normal kayda dönülüyor", e && (e.code || e.message));
     state._rev -= 1; // save() yeniden artıracak
+    state.suppressNextSnapshot = false;
+    if (opts.noFallback) return false; // çevrimdışı kuyruk: bekleyen değişiklik korunur, sonra tekrar denenir
     save();
-    return;
+    return false;
   }
-  if (mergedLocally) renderAll(); // kayıt bitti; çizim hatası kaydı etkilemesin
+  if (mergedLocally) {
+    try {
+      renderAll();
+    } catch (e) {
+      console.warn("Birleştirme sonrası ekran çizilemedi", e && e.message); // kayıt başarılı; çizim hatası onu etkilemesin
+    }
+  }
+  return true;
 }
 
 export function registerBackgroundSync() {

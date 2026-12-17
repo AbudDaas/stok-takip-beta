@@ -12,7 +12,7 @@ import assert from "assert";
 import "./setup-globals.mjs";
 import { state } from "../js/00-state.js";
 import { startCountDraft, setCounted, countProgress, planCountApply } from "../js/57-count-session.js";
-import { captureBase, mergeSales, mergeProducts, hasConflict } from "../js/56-sale-sync.js";
+import { captureBase, mergeSales, mergeProducts, hasConflict, serializeBase, deserializeBase, savePending, loadPending, clearPending } from "../js/56-sale-sync.js";
 import { splitSalesForArchive, mergeSalesById, periodNeedsArchive } from "../js/55-sales-archive.js";
 import { buildAuditEntry, buildErrorEntry, errorKey } from "../js/54-audit-store.js";
 import { calcSellingPrice, formatMoney, formatQty, formatTL } from "../js/02-utils.js";
@@ -1865,6 +1865,36 @@ test("kasa hareketi: açılış kaydı hareketlerle karışmaz ve hareketleri si
   const res = upsertOpening(sessions, { key: "2026-12-17", local: "200", usd: "", rate: 0, by: "x" });
   assert.strictEqual(getOpeningFor(res.sessions, "2026-12-17").local, 200);
   assert.strictEqual(cashMovesFor(res.sessions, "2026-12-17").length, 1);
+});
+
+// ---- çevrimdışı kuyruk ----
+console.log("\n📦 56-sale-sync.js — çevrimdışı kuyruk");
+test("çevrimdışı: taban JSON'a çevrilip geri alınır (Set korunur)", () => {
+  const base = captureBase([{ id: "s1" }], [{ id: "p1", qty: 3 }], 9);
+  const back = deserializeBase(JSON.parse(JSON.stringify(serializeBase(base))));
+  assert.ok(back.saleIds.has("s1") && back.productIds.has("p1"));
+  assert.strictEqual(back.qty.p1, 3);
+  assert.strictEqual(back.rev, 9);
+  assert.strictEqual(deserializeBase({ saleIds: "x" }), null);
+});
+test("çevrimdışı: bekleyen değişiklik saklanır, okunur, silinir; bozuk kayıt null döner", () => {
+  const store = {};
+  const prev = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+  try {
+    const base = captureBase([], [{ id: "p1", qty: 5 }], 2);
+    assert.strictEqual(savePending("isletmeler/x", { sales: [{ id: "a" }], products: [{ id: "p1", qty: 4 }] }, base), true);
+    const got = loadPending("isletmeler/x");
+    assert.strictEqual(got.payload.sales[0].id, "a");
+    assert.strictEqual(got.base.qty.p1, 5);
+    assert.strictEqual(loadPending("baska"), null);
+    store["bakkal_cevrimdisi_bekleyen_bozuk"] = "{not json";
+    assert.strictEqual(loadPending("bozuk"), null);
+    clearPending("isletmeler/x");
+    assert.strictEqual(loadPending("isletmeler/x"), null);
+  } finally {
+    globalThis.localStorage = prev;
+  }
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

@@ -1,5 +1,5 @@
 import { state } from './00-state.js';
-import { forgotPassword, importLocalBackup, load, logout, registerPeriodicSync, save, submitAuth } from './01-firebase-core.js';
+import { flushOffline, forgotPassword, importLocalBackup, load, logout, registerPeriodicSync, save, submitAuth } from './01-firebase-core.js';
 import { showToast } from './02-utils.js';
 import { addStaffMember, enterAsOwner, saveOwnerPin, staffPickerGoBack, submitStaffPickerPin, switchUser } from './03-staff-roles.js';
 import { saveFiscalSettings, toggleFiscalEnabled } from './04-fiscal.js';
@@ -357,7 +357,8 @@ initTrend();
 initHome();
 initCustomerLoyaltyCRM();
 initErrorReporting();
-window.addEventListener("online", () => flushPendingAudit());
+window.addEventListener("online", () => { flushPendingAudit(); flushOffline(); });
+window.setInterval(() => flushOffline(), 30000);
 window.setInterval(() => flushPendingAudit(), 60000);
 // Eski satışları işletme belgesinden arşiv alt koleksiyonuna taşır (belge 1 MiB sınırına dayanmasın)
 window.setTimeout(() => runSalesArchive(), 30000);
