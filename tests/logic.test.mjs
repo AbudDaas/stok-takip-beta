@@ -11,12 +11,13 @@
 import assert from "assert";
 import "./setup-globals.mjs";
 import { state } from "../js/00-state.js";
-import { captureBase, mergeSales, mergeProducts, hasConflict } from "../js/56-sale-sync.js";
+import { startCountDraft, setCounted, countProgress, planCountApply } from "../js/57-count-session.js";
+import { captureBase, mergeSales, mergeProducts, hasConflict, serializeBase, deserializeBase, savePending, loadPending, clearPending } from "../js/56-sale-sync.js";
 import { splitSalesForArchive, mergeSalesById, periodNeedsArchive } from "../js/55-sales-archive.js";
 import { buildAuditEntry, buildErrorEntry, errorKey } from "../js/54-audit-store.js";
 import { calcSellingPrice, formatMoney, formatQty, formatTL } from "../js/02-utils.js";
 import { summarizeByStaff } from "../js/33-staff-sales-report.js";
-import { dayKey, getOpeningFor, openingValueLocal, upsertOpening } from "../js/34-cash-opening.js";
+import { dayKey, getOpeningFor, openingValueLocal, upsertOpening, addCashMove, cashMovesFor, netCashMoves } from "../js/34-cash-opening.js";
 import { buildWasteRecord, summarizeWaste } from "../js/35-waste.js";
 import { applyPlan, computeNewValue, planBulkUpdate, restoreSnapshot } from "../js/36-bulk-price.js";
 import { checkLimit, listOverdueCustomers, normalizeCreditSettings, openDebtItems, overdueInfo } from "../js/37-credit-control.js";
@@ -1803,6 +1804,97 @@ test("birleştirme: yerelde eklenen ürün korunur, başka cihazın eklediği ü
   const base = captureBase([], [{ id: "a", qty: 1 }, { id: "b", qty: 1 }], 1);
   const out = mergeProducts(base, [{ id: "a", qty: 1 }, { id: "yeni", qty: 4 }], [{ id: "a", qty: 1 }, { id: "b", qty: 1 }, { id: "baska", qty: 2 }]);
   assert.deepStrictEqual(out.map((p) => p.id).sort(), ["a", "baska", "yeni"]);
+});
+
+// ---- sayım oturumu ----
+console.log("\n📦 57-count-session.js");
+test("sayım: yalnız girilen ürünler değişir, boş bırakılan aynı kalır", () => {
+  const products = [{ id: "a", name: "A", qty: 10, costPrice: 2 }, { id: "b", name: "B", qty: 5, costPrice: 1 }];
+  let d = startCountDraft(products, "t");
+  d = setCounted(d, "a", "8");
+  const plan = planCountApply(d, products);
+  assert.strictEqual(plan.changes.length, 1);
+  assert.strictEqual(plan.changes[0].newQty, 8);
+  assert.strictEqual(plan.shortageQty, 2);
+  assert.strictEqual(plan.netValue, -4);
+});
+test("sayım: sayım sırasındaki satış korunur (fark mantığı)", () => {
+  const products = [{ id: "a", name: "A", qty: 10, costPrice: 1 }];
+  let d = startCountDraft(products, "t");
+  d = setCounted(d, "a", "9");        // sayılan 9 (sistem 10 idi → 1 eksik)
+  products[0].qty = 7;                 // sayım sürerken 3 adet satıldı
+  const plan = planCountApply(d, products);
+  assert.strictEqual(plan.changes[0].newQty, 6); // 9 + (7 − 10)
+});
+test("sayım: geçersiz/negatif değer yok sayılır, boş değer sayımı siler, fark yoksa plan boş", () => {
+  const products = [{ id: "a", qty: 4 }];
+  let d = startCountDraft(products, "t");
+  assert.strictEqual(setCounted(d, "a", "-3"), d);
+  assert.strictEqual(setCounted(d, "a", "abc"), d);
+  d = setCounted(d, "a", "4,0");
+  assert.strictEqual(planCountApply(d, products).changes.length, 0);
+  d = setCounted(d, "a", "");
+  assert.deepStrictEqual(countProgress(d, products), { counted: 0, total: 1 });
+});
+test("sayım: oturumdan sonra eklenen ürün plana girmez, sonuç negatif olmaz", () => {
+  const products = [{ id: "a", qty: 2, costPrice: 0 }];
+  let d = startCountDraft(products, "t");
+  products.push({ id: "yeni", qty: 3 });
+  d = setCounted(d, "yeni", "9");
+  d = setCounted(d, "a", "0");
+  products[0].qty = 0;                 // sayım sırasında hepsi satıldı
+  const plan = planCountApply(d, products);
+  assert.strictEqual(plan.changes.length, 1);
+  assert.strictEqual(plan.changes[0].newQty, 0);
+});
+
+// ---- kasa hareketleri ----
+console.log("\n📦 34-cash-opening.js — kasa hareketleri");
+test("kasa hareketi: giriş/çıkış net hesaplanır, çıkışta sebep zorunlu, tutar geçerli olmalı", () => {
+  let sessions = [];
+  assert.strictEqual(addCashMove(sessions, { key: "2026-12-17", dir: "out", amount: "50" }).error, "reason");
+  assert.strictEqual(addCashMove(sessions, { key: "2026-12-17", dir: "in", amount: "abc" }).error, "amount");
+  sessions = addCashMove(sessions, { key: "2026-12-17", dir: "out", amount: "40,5", reason: "Ekmek" }).sessions;
+  sessions = addCashMove(sessions, { key: "2026-12-17", dir: "in", amount: "100" }).sessions;
+  sessions = addCashMove(sessions, { key: "2026-12-16", dir: "out", amount: "999", reason: "dün" }).sessions;
+  assert.strictEqual(netCashMoves(cashMovesFor(sessions, "2026-12-17")), 59.5);
+});
+test("kasa hareketi: açılış kaydı hareketlerle karışmaz ve hareketleri silmez", () => {
+  let sessions = addCashMove([], { key: "2026-12-17", dir: "in", amount: "10" }).sessions;
+  assert.strictEqual(getOpeningFor(sessions, "2026-12-17"), null);
+  const res = upsertOpening(sessions, { key: "2026-12-17", local: "200", usd: "", rate: 0, by: "x" });
+  assert.strictEqual(getOpeningFor(res.sessions, "2026-12-17").local, 200);
+  assert.strictEqual(cashMovesFor(res.sessions, "2026-12-17").length, 1);
+});
+
+// ---- çevrimdışı kuyruk ----
+console.log("\n📦 56-sale-sync.js — çevrimdışı kuyruk");
+test("çevrimdışı: taban JSON'a çevrilip geri alınır (Set korunur)", () => {
+  const base = captureBase([{ id: "s1" }], [{ id: "p1", qty: 3 }], 9);
+  const back = deserializeBase(JSON.parse(JSON.stringify(serializeBase(base))));
+  assert.ok(back.saleIds.has("s1") && back.productIds.has("p1"));
+  assert.strictEqual(back.qty.p1, 3);
+  assert.strictEqual(back.rev, 9);
+  assert.strictEqual(deserializeBase({ saleIds: "x" }), null);
+});
+test("çevrimdışı: bekleyen değişiklik saklanır, okunur, silinir; bozuk kayıt null döner", () => {
+  const store = {};
+  const prev = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+  try {
+    const base = captureBase([], [{ id: "p1", qty: 5 }], 2);
+    assert.strictEqual(savePending("isletmeler/x", { sales: [{ id: "a" }], products: [{ id: "p1", qty: 4 }] }, base), true);
+    const got = loadPending("isletmeler/x");
+    assert.strictEqual(got.payload.sales[0].id, "a");
+    assert.strictEqual(got.base.qty.p1, 5);
+    assert.strictEqual(loadPending("baska"), null);
+    store["bakkal_cevrimdisi_bekleyen_bozuk"] = "{not json";
+    assert.strictEqual(loadPending("bozuk"), null);
+    clearPending("isletmeler/x");
+    assert.strictEqual(loadPending("isletmeler/x"), null);
+  } finally {
+    globalThis.localStorage = prev;
+  }
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

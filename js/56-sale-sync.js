@@ -88,3 +88,50 @@ export function mergeProducts(base, localProducts, serverProducts) {
 export function hasConflict(base, serverRev) {
   return (Number(serverRev) || 0) !== (base ? base.rev : 0);
 }
+
+// ---------------------------------------------------------------------------
+// Çevrimdışı kuyruk
+// İnternet yokken kayıtlar Firestore'un kendi kuyruğuna (belgenin TAMAMINI üzerine
+// yazan) gitmez; cihazda saklanır, bağlanınca 3 yönlü birleştirmeyle gönderilir.
+// ---------------------------------------------------------------------------
+
+const PENDING_PREFIX = "bakkal_cevrimdisi_bekleyen_";
+
+/** Saf: taban (Set içerir) JSON'a uygun hale getirilir. */
+export function serializeBase(base) {
+  if (!base) return null;
+  return { saleIds: [...base.saleIds], productIds: [...base.productIds], qty: base.qty, rev: base.rev };
+}
+
+/** Saf: serializeBase'in tersi. Bozuk veri → null. */
+export function deserializeBase(obj) {
+  if (!obj || !Array.isArray(obj.saleIds) || !Array.isArray(obj.productIds)) return null;
+  return { saleIds: new Set(obj.saleIds), productIds: new Set(obj.productIds), qty: obj.qty || {}, rev: Number(obj.rev) || 0 };
+}
+
+export function savePending(scope, payload, base, now = new Date().toISOString()) {
+  try {
+    localStorage.setItem(PENDING_PREFIX + scope, JSON.stringify({ payload, base: serializeBase(base), at: now }));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function loadPending(scope) {
+  try {
+    const d = JSON.parse(localStorage.getItem(PENDING_PREFIX + scope) || "null");
+    if (!d || !d.payload || !deserializeBase(d.base)) return null;
+    return { payload: d.payload, base: deserializeBase(d.base), at: d.at };
+  } catch (e) {
+    return null;
+  }
+}
+
+export function clearPending(scope) {
+  try {
+    localStorage.removeItem(PENDING_PREFIX + scope);
+  } catch (e) {
+    // sessiz
+  }
+}
