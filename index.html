@@ -573,6 +573,14 @@
           <input id="cashOpeningLocal" type="text" inputmode="decimal" data-i18n-placeholder="cashOpeningLocalPh" placeholder="Açılışta yerel para" style="margin-bottom:6px;" />
           <button id="saveCashOpeningBtn" class="btn btn-block"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> <span data-i18n="cashOpeningSaveBtn">Açılışı kaydet</span></button>
         </div>
+        <div class="form-row" style="margin:8px 0;">
+          <p class="card-subtitle" style="margin:0 0 4px;font-weight:700;">Kasa hareketi (kasadan çıkan / kasaya eklenen nakit)</p>
+          <select id="cashMoveDir" style="margin-bottom:6px;"><option value="out">Çıkış (alışveriş, ödeme…)</option><option value="in">Giriş (para ekleme)</option></select>
+          <input id="cashMoveAmount" type="text" inputmode="decimal" placeholder="Tutar" style="margin-bottom:6px;" />
+          <input id="cashMoveReason" type="text" maxlength="120" placeholder="Sebep (çıkış için zorunlu)" style="margin-bottom:6px;" />
+          <button id="saveCashMoveBtn" class="btn btn-block" type="button"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> <span>Hareketi kaydet</span></button>
+          <div id="cashMoveList" style="margin-top:6px;"></div>
+        </div>
         <p class="card-subtitle" style="margin-top:0;"><span data-i18n="zReportExpectedLabel">Olması gereken (bugünkü nakit satış)</span>: <span id="zReportExpected" style="font-weight:700;">0,00 ₺</span></p>
         <p class="card-subtitle" style="margin-top:0;"><span data-i18n="zCashByCurrencyLabel">Kasadaki nakit (para birimine göre)</span>: <span id="zReportCashByCurrency" style="font-weight:700;">—</span></p>
         <div class="form-row two-col">
@@ -2114,10 +2122,14 @@
       </div>
       <div class="modal-body">
         <p class="card-subtitle" data-i18n="physicalCountInstructions">Her ürünün yanına, gerçekte saydığın miktarı yaz. Değiştirmediğin ürünler aynı kalır.</p>
+        <p id="physicalCountProgress" class="card-subtitle" style="font-weight:600;"></p>
         <input id="physicalCountSearch" class="form-row" type="text" data-i18n-placeholder="physicalCountSearchPh" placeholder="Ürün ara..." style="width:100%;" />
         <div id="physicalCountList" class="list" style="margin-top:10px;max-height:50vh;overflow-y:auto;"></div>
         <button id="applyPhysicalCountBtn" class="btn btn-primary btn-block" style="margin-top:12px;">
           <i class="fa-solid fa-check" aria-hidden="true"></i> <span data-i18n="applyCountBtn">Sayımı Uygula</span>
+        </button>
+        <button id="resetPhysicalCountBtn" class="btn btn-block" style="margin-top:8px;" type="button">
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span>Sayımı sıfırla / yeniden başlat</span>
         </button>
       </div>
     </div>

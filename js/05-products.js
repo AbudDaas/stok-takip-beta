@@ -7,6 +7,7 @@ import { recordStockMovement } from './25-stock-movements.js';
 import { caseCostToUnitCost, casesToUnits, getCaseSize } from './26-case-units.js';
 import { callGeminiWithRetry } from './16-bulk-scan-ai.js';
 import { renderAll } from './20-navigation.js';
+import { startCountDraft, setCounted, countProgress, planCountApply, saveDraft, loadDraft, clearDraft } from './57-count-session.js';
 
 export function findProductByExactName(name) {
     const normalized = name.trim().toLowerCase();
@@ -376,7 +377,23 @@ export function saveEdit() {
  * doldurulmuş), kullanıcı gerçek sayıyı girer/düzeltir. "Uygula"
  * dendiğinde SADECE farklı olan ürünler güncellenir ve loglanır.
  */
+let countDraft = null;
+
+function countScope() {
+  return state.docRef && state.docRef.path ? state.docRef.path : "yerel";
+}
+
+function countProgressText() {
+  const { counted, total } = countProgress(countDraft, state.products);
+  const lang = document.documentElement.lang || "tr";
+  const t = { tr: `${counted} / ${total} ürün sayıldı`, en: `${counted} / ${total} products counted`, ar: `تم عدّ ${counted} / ${total} منتج` };
+  return t[lang] || t.tr;
+}
+
 export function openPhysicalCountModal() {
+    // Yarım kalan taslak varsa devam edilir; yoksa o anki stok dondurularak yeni oturum başlar
+    countDraft = loadDraft(countScope()) || startCountDraft(state.products, undefined, state.currentStaff ? state.currentStaff.name : "");
+    saveDraft(countScope(), countDraft);
     document.getElementById("physicalCountSearch").value = "";
     renderPhysicalCountList("");
     document.getElementById("physicalCountModal").style.display = "flex";
@@ -386,52 +403,76 @@ export function closePhysicalCountModal() {
     document.getElementById("physicalCountModal").style.display = "none";
   }
 
+export function resetPhysicalCountDraft() {
+    clearDraft(countScope());
+    countDraft = startCountDraft(state.products, undefined, state.currentStaff ? state.currentStaff.name : "");
+    saveDraft(countScope(), countDraft);
+    renderPhysicalCountList("");
+  }
+
 export function renderPhysicalCountList(filter) {
     const listEl = document.getElementById("physicalCountList");
     if (!listEl) return;
+    if (!countDraft) countDraft = loadDraft(countScope()) || startCountDraft(state.products);
     const normalized = (filter || "").toLowerCase().trim();
     const filtered = normalized ? state.products.filter((p) => p.name.toLowerCase().includes(normalized)) : state.products;
 
     listEl.innerHTML = filtered
-      .map(
-        (p) => `
+      .map((p) => {
+        const counted = countDraft.counted[p.id];
+        const start = countDraft.startQty[p.id];
+        return `
         <div class="reminder-row">
-          <p class="reminder-name">${escapeHtml(p.name)}</p>
-          <input type="number" min="0" step="0.001" class="physical-count-input" data-id="${p.id}" value="${p.qty}" style="width:90px;text-align:right;" />
-        </div>`
-      )
+          <p class="reminder-name">${escapeHtml(p.name)} <span style="opacity:.6;font-size:.8em;">(${formatQty(start == null ? p.qty : start)})</span></p>
+          <input type="number" min="0" step="0.001" class="physical-count-input" data-id="${p.id}" value="${counted == null ? "" : counted}" placeholder="—" style="width:90px;text-align:right;" />
+        </div>`;
+      })
       .join("");
+    listEl.querySelectorAll(".physical-count-input").forEach((input) => {
+      input.addEventListener("input", () => {
+        countDraft = setCounted(countDraft, input.dataset.id, input.value);
+        saveDraft(countScope(), countDraft);
+        const prog = document.getElementById("physicalCountProgress");
+        if (prog) prog.textContent = countProgressText();
+      });
+    });
+    const prog = document.getElementById("physicalCountProgress");
+    if (prog) prog.textContent = countProgressText();
   }
 
 export function applyPhysicalCount() {
-    const inputs = document.querySelectorAll(".physical-count-input");
-    let changedCount = 0;
-    const changeDetails = [];
-
-    inputs.forEach((input) => {
-      const p = state.products.find((x) => x.id === input.dataset.id);
-      if (!p) return;
-      const newQty = Number(input.value);
-      if (isNaN(newQty) || newQty === p.qty) return;
-      changeDetails.push(`${p.name}: ${p.qty} → ${newQty}`);
-      const countedBefore = p.qty;
-      p.qty = newQty;
-      recordStockMovement({ product: p, type: "count", before: countedBefore, after: newQty });
-      updateOutOfStockTracking(p);
-      changedCount++;
-    });
-
-    if (changedCount === 0) {
+    if (!countDraft) return;
+    const plan = planCountApply(countDraft, state.products);
+    if (!plan.changes.length) {
       showToast(state.t("physicalCountNoChanges"), "info");
-      closePhysicalCountModal();
       return;
     }
+    // Onay adımı: eksik/fazla özeti gösterilir
+    const lang = document.documentElement.lang || "tr";
+    const head = {
+      tr: `${plan.changes.length} üründe fark var.\nEksik: ${plan.shortageQty} · Fazla: ${plan.surplusQty}\nNet maliyet farkı: ${formatTL(plan.netValue)}\n\nStok güncellensin mi?`,
+      en: `${plan.changes.length} products differ.\nShort: ${plan.shortageQty} · Over: ${plan.surplusQty}\nNet cost difference: ${formatTL(plan.netValue)}\n\nUpdate stock?`,
+      ar: `${plan.changes.length} منتجات بها فرق.\nنقص: ${plan.shortageQty} · زيادة: ${plan.surplusQty}\nصافي فرق التكلفة: ${formatTL(plan.netValue)}\n\nهل تريد تحديث المخزون؟`
+    };
+    const top = plan.changes.slice(0, 5).map((c) => `• ${c.name}: ${c.start} → ${c.counted}`).join("\n");
+    if (!confirm(`${head[lang] || head.tr}\n\n${top}`)) return;
 
-    logAudit("Fiziksel stok sayımı uygulandı", `${changedCount} ${state.t("physicalCountChangedSuffix")}: ${changeDetails.slice(0, 5).join("; ")}${changeDetails.length > 5 ? "…" : ""}`);
+    plan.changes.forEach((c) => {
+      const p = state.products.find((x) => x.id === c.id);
+      if (!p) return;
+      const before = p.qty;
+      p.qty = c.newQty;
+      recordStockMovement({ product: p, type: "count", before, after: c.newQty });
+      updateOutOfStockTracking(p);
+    });
+
+    logAudit("Fiziksel stok sayımı uygulandı", `${plan.changes.length} ${state.t("physicalCountChangedSuffix")} · eksik ${plan.shortageQty}, fazla ${plan.surplusQty}, net ${plan.netValue}: ${plan.changes.slice(0, 5).map((c) => `${c.name} ${c.start}→${c.counted}`).join("; ")}`);
+    clearDraft(countScope());
+    countDraft = null;
     save();
     renderAll();
     closePhysicalCountModal();
-    showToast(state.t("physicalCountApplied").replace("{n}", changedCount), "success");
+    showToast(state.t("physicalCountApplied").replace("{n}", plan.changes.length), "success");
   }
 
 export function resetAll() {

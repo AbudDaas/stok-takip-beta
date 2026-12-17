@@ -7,7 +7,7 @@ import { recordStockMovement } from './25-stock-movements.js';
 import { renderAll } from './20-navigation.js';
 import { cashByCurrency, formatCashTotals } from './29-mixed-payment.js';
 import { latestRate, sanitizeRate } from './27-currency.js';
-import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening } from './34-cash-opening.js';
+import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening, cashMovesFor, netCashMoves } from './34-cash-opening.js';
 import { renderWasteReport } from './35-waste.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
@@ -204,7 +204,8 @@ function getExpectedCashToday() {
     .filter((s) => isInPeriod(s.timestamp, "today") && s.paymentType === "nakit")
     .reduce((sum, s) => sum + s.total, 0);
   // Açılış bakiyesi (varsa) çekmecede zaten vardı: olması gereken tutara eklenir.
-  return Math.round((sales + openingValueLocal(getOpeningFor(state.cashSessions, dayKey()))) * 100) / 100;
+  const moves = netCashMoves(cashMovesFor(state.cashSessions, dayKey()));
+  return Math.round((sales + moves + openingValueLocal(getOpeningFor(state.cashSessions, dayKey()))) * 100) / 100;
 }
 
 export function submitZReport() {
@@ -232,6 +233,7 @@ export function submitZReport() {
     actual,
     difference,
     ...(usdCounted > 0 ? { usdCounted, localCounted, rate } : {}),
+    ...(cashMovesFor(state.cashSessions, dayKey()).length ? { cashMoves: netCashMoves(cashMovesFor(state.cashSessions, dayKey())) } : {}),
     ...(getOpeningFor(state.cashSessions, dayKey()) ? { opening: openingValueLocal(getOpeningFor(state.cashSessions, dayKey())) } : {}),
     createdAt: new Date().toISOString()
   });

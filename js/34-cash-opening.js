@@ -27,7 +27,7 @@ function num(v) {
 
 /** Saf: o günün açılış kaydı (yoksa null). */
 export function getOpeningFor(sessions, key) {
-  return (sessions || []).find((s) => s.date === key) || null;
+  return (sessions || []).find((s) => s.date === key && s.kind !== "move") || null;
 }
 
 /** Saf: açılışın işletme birimindeki toplam değeri (dolar kayıttaki kurla çevrilir). */
@@ -48,8 +48,8 @@ export function upsertOpening(sessions, { key, local, usd, rate, by, now, id }) 
   const r = sanitizeRate(rate);
   if (u > 0 && !r) return { error: "rate" };
   const entry = { id: id || genId(), date: key, local: l, usd: u, rate: u > 0 ? r : 0, by: by || "", updatedAt: now || new Date().toISOString() };
-  const rest = (sessions || []).filter((s) => s.date !== key);
-  return { sessions: [...rest, entry].slice(-400), entry };
+  const rest = (sessions || []).filter((s) => !(s.date === key && s.kind !== "move"));
+  return { sessions: [...rest, entry].slice(-800), entry };
 }
 
 export function saveCashOpening() {
@@ -78,6 +78,7 @@ export function saveCashOpening() {
 }
 
 export function renderCashOpening() {
+  renderCashMoves();
   const cur = document.getElementById("cashOpeningCurrent");
   if (!cur) return;
   const usdEl = document.getElementById("cashOpeningUsd");
@@ -88,4 +89,86 @@ export function renderCashOpening() {
     return;
   }
   cur.textContent = [s.local ? formatMoney(s.local, state.currency) : "", s.usd ? formatMoney(s.usd, "USD") : ""].filter(Boolean).join(" + ") || formatMoney(0, state.currency);
+}
+
+
+// ---------------------------------------------------------------------------
+// Kasa hareketleri (vardiya içi nakit giriş/çıkış)
+// Kasadan market alışverişi, tedarikçi ödemesi, para ekleme gibi satış olmayan
+// nakit hareketleri kaydedilir; gün sonu "olması gereken nakit" buna göre hesaplanır.
+// ---------------------------------------------------------------------------
+
+/** Saf: bir günün kasa hareketleri. */
+export function cashMovesFor(sessions, key) {
+  return (sessions || []).filter((s) => s.kind === "move" && s.date === key);
+}
+
+/** Saf: net nakit hareketi (giriş − çıkış), 2 ondalık. */
+export function netCashMoves(moves) {
+  const total = (moves || []).reduce((sum, m) => sum + (m.dir === "in" ? 1 : -1) * (Number(m.amount) || 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Saf: hareket ekler. Hata: tutar geçersiz → { error: "amount" }, sebep boş → { error: "reason" }.
+ * Çıkış için sebep zorunludur (hırsızlık/kayıp takibi).
+ */
+export function addCashMove(sessions, { key, dir, amount, reason, by, now, id }) {
+  const a = num(amount);
+  if (!a) return { error: "amount" };
+  const why = String(reason || "").trim().slice(0, 120);
+  if (dir === "out" && !why) return { error: "reason" };
+  const entry = { id: id || genId(), kind: "move", date: key, dir: dir === "in" ? "in" : "out", amount: a, reason: why, by: by || "", at: now || new Date().toISOString() };
+  return { sessions: [...(sessions || []), entry].slice(-800), entry };
+}
+
+const MOVE_TEXT = {
+  tr: { in: "Giriş", out: "Çıkış", none: "Bugün kasa hareketi yok", amount: "Geçerli bir tutar gir", reason: "Çıkış için sebep yaz" },
+  en: { in: "In", out: "Out", none: "No cash movements today", amount: "Enter a valid amount", reason: "Enter a reason for cash out" },
+  ar: { in: "إيداع", out: "سحب", none: "لا توجد حركات نقدية اليوم", amount: "أدخل مبلغاً صحيحاً", reason: "اكتب سبب السحب" }
+};
+
+function moveText() {
+  return MOVE_TEXT[document.documentElement.lang || "tr"] || MOVE_TEXT.tr;
+}
+
+export function saveCashMove() {
+  const dirEl = document.getElementById("cashMoveDir");
+  const amountEl = document.getElementById("cashMoveAmount");
+  const reasonEl = document.getElementById("cashMoveReason");
+  if (!dirEl || !amountEl) return;
+  const res = addCashMove(state.cashSessions, { key: dayKey(), dir: dirEl.value, amount: amountEl.value, reason: reasonEl ? reasonEl.value : "", by: getActorName() });
+  if (res.error) {
+    showToast(moveText()[res.error], "error");
+    return;
+  }
+  state.cashSessions = res.sessions;
+  logAudit(res.entry.dir === "in" ? "Kasaya nakit girişi" : "Kasadan nakit çıkışı", `${formatMoney(res.entry.amount, state.currency)}${res.entry.reason ? " — " + res.entry.reason : ""}`);
+  save();
+  amountEl.value = "";
+  if (reasonEl) reasonEl.value = "";
+  document.dispatchEvent(new CustomEvent("cash-opening-changed"));
+}
+
+export function renderCashMoves() {
+  const el = document.getElementById("cashMoveList");
+  if (!el) return;
+  const T = moveText();
+  const moves = cashMovesFor(state.cashSessions, dayKey());
+  if (!moves.length) {
+    el.textContent = T.none;
+    return;
+  }
+  el.innerHTML = "";
+  moves
+    .slice()
+    .reverse()
+    .forEach((m) => {
+      const row = document.createElement("div");
+      row.className = "card-subtitle";
+      row.style.margin = "2px 0";
+      const time = new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      row.textContent = `${time} · ${m.dir === "in" ? "+" : "−"}${formatMoney(m.amount, state.currency)} · ${T[m.dir]}${m.reason ? " · " + m.reason : ""}${m.by ? " (" + m.by + ")" : ""}`;
+      el.appendChild(row);
+    });
 }
