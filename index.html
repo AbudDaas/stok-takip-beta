@@ -89,6 +89,7 @@
       </div>
       <button id="authSubmitBtn" class="btn btn-primary btn-block" data-i18n="authSubmit">Giriş Yap</button>
       <button id="forgotPasswordBtn" class="link-btn" data-i18n="authForgot">Şifremi unuttum</button>
+      <p class="auth-hint"><a href="yasal.html" target="_blank" rel="noopener" data-i18n="legalLink">Gizlilik, KVKK ve Kullanım Şartları</a></p>
       <p class="auth-hint" data-i18n="authHint">Hesabınız yoksa işletme sahibinden/yöneticinizden hesap açmasını isteyin.</p>
     </div>
   </div>
@@ -1351,6 +1352,15 @@
         </button>
       </div>
 
+      <div class="card" id="deleteAccountCard">
+        <p class="card-title" data-i18n="deleteAccountTitle">Hesabı ve Verileri Sil</p>
+        <p class="card-subtitle" data-i18n="deleteAccountSubtitle">Hesabın ve tüm verilerin kalıcı olarak silinir. Geri alınamaz. Önce yedeği indir.</p>
+        <button id="openDeleteAccountBtn" class="btn btn-block btn-danger" type="button">
+          <i class="fa-solid fa-trash" aria-hidden="true"></i> <span data-i18n="deleteAccountBtn">Hesabımı sil</span>
+        </button>
+        <p class="card-subtitle" style="margin-top:10px;"><a href="yasal.html" target="_blank" rel="noopener" data-i18n="legalLink">Gizlilik, KVKK ve Kullanım Şartları</a></p>
+      </div>
+
       <div class="card" id="receiptCard">
         <p class="card-title" data-i18n="receiptTitle">🧾 Fiş / Makbuz ve Yazıcı</p>
         <p class="card-subtitle" data-i18n="receiptSubtitle">Satış fişini termal yazıcıdan (kablolu USB, Bluetooth ya da sistem yazıcısı) Türkçe veya Arapça yazdır.</p>
@@ -2131,6 +2141,23 @@
         <button id="resetPhysicalCountBtn" class="btn btn-block" style="margin-top:8px;" type="button">
           <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span>Sayımı sıfırla / yeniden başlat</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteAccountModal" class="modal-overlay" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <p class="modal-title" data-i18n="deleteAccountModalTitle">Hesabı kalıcı olarak sil</p>
+        <button id="closeDeleteAccountBtn" class="icon-btn" aria-label="Kapat"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="card-subtitle" data-i18n="deleteAccountWarn">Bu işlem geri alınamaz. Devam etmek için şifreni gir ve aşağıdaki kelimeyi yaz:</p>
+        <p id="deleteAccountPhraseHint" style="font-weight:800;font-size:1.2em;margin:6px 0;"></p>
+        <p id="deleteAccountError" class="auth-error" style="display:none;"></p>
+        <input id="deleteAccountPassword" type="password" autocomplete="current-password" data-i18n-placeholder="deleteAccountPasswordPh" placeholder="Şifren" style="width:100%;margin-bottom:8px;" />
+        <input id="deleteAccountPhrase" type="text" autocomplete="off" style="width:100%;margin-bottom:10px;" />
+        <button id="confirmDeleteAccountBtn" class="btn btn-block btn-danger" type="button" data-i18n="deleteAccountConfirmBtn">Her şeyi kalıcı sil</button>
       </div>
     </div>
   </div>

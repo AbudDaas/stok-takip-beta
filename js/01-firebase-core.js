@@ -579,6 +579,7 @@ export function markSynced() {
 }
 
 export function save() {
+    if (state._accountDeleting) return; // hesap siliniyor: hiçbir şey yazma
     state._rev = (state._rev || 0) + 1;
     checkDataSize();
     if (state.cloudEnabled) {
@@ -610,6 +611,7 @@ export function save() {
  * veya transaction başarısız olursa eski `save()` davranışına döner.
  */
 export async function saveWithMerge(opts = {}) {
+  if (state._accountDeleting) return false;
   if (!state.cloudEnabled || !state.docRef || !state.db || (typeof navigator !== "undefined" && navigator.onLine === false)) {
     save();
     return false;
