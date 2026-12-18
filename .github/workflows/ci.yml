@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
       # package-lock.json depoda yoksa `npm ci` çalışmaz; `npm install` her iki durumda da çalışır
       - run: npm install --no-audit --no-fund
       - run: npm test
@@ -19,3 +20,68 @@ jobs:
       - run: npm run verify-sw
       - run: npm run verify-secrets
       - run: npm run verify-rules
+
+  security-tests:
+    name: Güvenlik Entegrasyon Testleri (Firebase Emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm install --no-audit --no-fund
+
+      # Firebase CLI ve Emulators kurulumu
+      - name: Firebase CLI kur
+        run: npm install -g firebase-tools@latest
+
+      # Java 17+ gerektirir (Emulator için)
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      # Emulator'ları indir ve başlat
+      - name: Firebase Emulator'ları indir
+        run: firebase setup:emulators:firestore --project=demo-test
+
+      - name: Firebase Emulator'ları başlat
+        run: |
+          firebase emulators:start --project=demo-test --only=firestore,auth --import=./emulator-data --export-on-exit=./emulator-data &
+          sleep 15  # Emulator'ların hazır olması için bekle
+
+      # Emulator test verisi hazırla (admin, owner, staff kullanıcıları)
+      - name: Emulator test verisi hazırla
+        run: |
+          # Admin kullanıcısı oluştur
+          curl -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"admin@test.com","password":"password123","returnSecureToken":true}'
+
+          curl -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ownerA@test.com","password":"password123","returnSecureToken":true}'
+
+          curl -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ownerB@test.com","password":"password123","returnSecureToken":true}'
+
+          curl -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"managerA@test.com","password":"password123","returnSecureToken":true}'
+
+          curl -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"cashierA@test.com","password":"password123","returnSecureToken":true}'
+
+          curl -X POST "http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"managerB@test.com","password":"password123","returnSecureToken":true}'
+
+      # Güvenlik testlerini çalıştır
+      - name: Güvenlik testlerini çalıştır
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
+        run: node tests/security.test.mjs

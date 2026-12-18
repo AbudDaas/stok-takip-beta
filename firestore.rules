@@ -6,7 +6,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.uid == "NaVl26qq6kXas90Qm9e2kCZDaIp2"; }
+    function isAdmin() {
+    return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+}
     function isSelf(id) { return signedIn() && request.auth.uid == id; }
 
     // Kapatılmış (silinmiş) şubenin kendi hesabı artık okuyamaz/yazamaz
@@ -183,6 +185,12 @@ service cloud.firestore {
     // Yönetici paneli (geri bildirim, işletme listesi)
     match /admin/{doc} {
       allow read, write: if isAdmin();
+    }
+
+    // Admin listesi: sadece mevcut adminler yönetebilir (ilk admin manuel eklenir)
+    match /admins/{uid} {
+      allow read: if isAdmin();
+      allow create, update, delete: if isAdmin() && request.auth.uid == uid;
     }
 
     // Geri kalan her şey kapalı
