@@ -205,14 +205,17 @@ export function refreshStampRow(c) {
     const useBox = document.getElementById("loyaltyRewardUse");
     if (useBox) useBox.checked = false;
     const rewardRow = document.getElementById("loyaltyRewardLabelRow");
+    const codeRow = document.getElementById("loyaltyRewardCodeRow");
     if (!on) {
       if (rewardRow) rewardRow.style.display = "none";
+      if (codeRow) codeRow.style.display = "none";
       return;
     }
     const goal = state.loyaltyStampGoal || 5;
     document.getElementById("loyaltyStampInfo").textContent = `⭐ ${c.stamps || 0}/${goal} ${state.t("loyaltyStampShort")}`;
     const rewards = Number(c.rewards) || 0;
     if (rewardRow) rewardRow.style.display = rewards > 0 ? "flex" : "none";
+    if (codeRow) codeRow.style.display = rewards > 0 ? "flex" : "none";
     const txt = document.getElementById("loyaltyRewardUseText");
     if (txt) txt.textContent = `🎁 ${state.t("loyaltyRewardUse")}${state.loyaltyReward ? ": " + state.loyaltyReward : ""} (${rewards})`;
   }
@@ -224,10 +227,17 @@ export function clearVeresiyeCustomerSelection() {
     const searchInput = document.getElementById("veresiyeCustomerSearch");
     const redeemRow = document.getElementById("loyaltyRedeemRow");
     const redeemInput = document.getElementById("loyaltyRedeemInput");
+    const rewardCodeInput = document.getElementById("loyaltyRewardCodeInput");
+    const rewardCodeStatus = document.getElementById("loyaltyRewardCodeStatus");
     if (idInput) idInput.value = "";
     if (searchInput) searchInput.value = "";
     if (redeemRow) redeemRow.style.display = "none";
     if (redeemInput) redeemInput.value = "";
+    if (rewardCodeInput) rewardCodeInput.value = "";
+    if (rewardCodeStatus) {
+      rewardCodeStatus.textContent = "";
+      rewardCodeStatus.dataset.validated = "false";
+    }
   }
 
 export function openCustomerModal(id) {

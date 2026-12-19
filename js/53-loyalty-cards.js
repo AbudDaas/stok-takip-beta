@@ -77,16 +77,19 @@ export function visitSummary(customerId, sales) {
 export const CODE_TTL_DAYS = 7;
 export const MAX_CLAIMS_PER_DAY = 3;
 
-/** Saf: 6 haneli satış kodu; kullanımdaki kodlarla çakışmaz. rand 0..1 döndürür (test için verilebilir). */
-export function makeSaleCode(sales, now = Date.now(), rand = Math.random) {
+/** Saf: 6 haneli satış kodu; kriptografik güvenli rastgele sayı üreticisi kullanılır. */
+export function makeSaleCode(sales, now = Date.now()) {
   const used = new Set(
     (sales || []).filter((x) => x.loyaltyCode && now - new Date(x.timestamp).getTime() < (CODE_TTL_DAYS + 1) * 86400000).map((x) => x.loyaltyCode)
   );
+  const buf = new Uint32Array(1);
   for (let i = 0; i < 50; i++) {
-    const c = String(Math.floor(100000 + rand() * 900000));
+    (globalThis.crypto || window.crypto).getRandomValues(buf);
+    const c = String(100000 + (buf[0] % 900000));
     if (!used.has(c)) return c;
   }
-  return String(Math.floor(100000 + rand() * 900000));
+  (globalThis.crypto || window.crypto).getRandomValues(buf);
+  return String(100000 + (buf[0] % 900000));
 }
 
 /** Saf: koda uyan, kullanılmamış, süresi dolmamış satış. */

@@ -171,15 +171,29 @@ service cloud.firestore {
       allow read, delete: if signedIn() && resource != null
                           && (bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
     }
-    // loyaltyCards/{id}: kartın görüntüsü. id tahmin edilemez; TEK belge herkesçe okunur, listelenemez. Telefon burada YOK.
+    // loyaltyCards/{id}: kartın görüntüsü. Yalnızca kimliği doğrulanmış kullanıcı veya ilgili müşteri/personel okuyabilir.
     match /loyaltyCards/{id} {
-      allow get: if true;
+      allow get: if signedIn() && (resource == null || resource.data.customerId == request.auth.uid || bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
       allow list: if false;
       allow create, update: if signedIn()
                             && (bizOwner(request.resource.data.businessId) || isStaffOf(request.resource.data.businessId))
                             && request.resource.data.keys().hasOnly(['businessId','customerId','shopName','brandColor','name','stamps','goal','rewards','rewardText','visits','lastVisit','updatedAt','pending','lastResult'])
                             && (resource == null || resource.data.businessId == request.resource.data.businessId);
       allow delete: if signedIn() && resource != null && (bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
+    }
+
+    // loyaltyRewards/{id}: Ödül kodları ve kullanım durumları
+    match /loyaltyRewards/{id} {
+      allow read: if signedIn() && (resource == null || bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId) || resource.data.customerId == request.auth.uid);
+      allow create, update: if signedIn() && (bizOwner(request.resource.data.businessId) || isStaffOf(request.resource.data.businessId));
+      allow delete: if signedIn() && resource != null && (bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
+    }
+
+    // loyaltyTransactions/{id}: Sadakat işlem defteri (güvenli denetim)
+    match /loyaltyTransactions/{id} {
+      allow read: if signedIn() && (resource == null || bizOwner(resource.data.businessId) || isStaffOf(resource.data.businessId));
+      allow create: if signedIn() && (bizOwner(request.resource.data.businessId) || isStaffOf(request.resource.data.businessId));
+      allow update, delete: if false;
     }
 
     // Yönetici paneli (geri bildirim, işletme listesi)

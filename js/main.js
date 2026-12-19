@@ -237,6 +237,60 @@ document.getElementById("completeSaleBtn").addEventListener("click", completeSal
 
 document.getElementById("cartDiscount").addEventListener("input", renderCart);
 
+document.getElementById("loyaltyRewardCodeValidateBtn").addEventListener("click", async () => {
+  const input = document.getElementById("loyaltyRewardCodeInput");
+  const statusEl = document.getElementById("loyaltyRewardCodeStatus");
+  const pickedId = document.getElementById("veresiyeCustomerSelectedId").value;
+  const pickedCustomer = pickedId ? state.customers.find((x) => x.id === pickedId) : null;
+  const rewardCode = input.value.trim().toUpperCase();
+
+  if (!rewardCode) {
+    showToast(state.t("loyaltyRewardCodePh"), "error");
+    return;
+  }
+  if (!pickedCustomer) {
+    showToast(state.t("alertSelectCustomer"), "error");
+    return;
+  }
+  if (!state.loyaltyWorkerUrl) {
+    showToast(state.t("loyaltyRewardCodeError"), "error");
+    return;
+  }
+
+  statusEl.textContent = "...";
+  statusEl.dataset.validated = "false";
+  input.disabled = true;
+
+  try {
+    const res = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/validate-reward`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`,
+        "X-Idempotency-Key": `${state.businessId}_validate_${rewardCode}_${Date.now()}`
+      },
+      body: JSON.stringify({ businessId: state.businessId, rewardCode, customerId: pickedCustomer.id })
+    });
+    const data = await res.json();
+    if (data.ok && data.valid) {
+      statusEl.textContent = state.t("loyaltyRewardCodeValid").replace("{rewardText}", data.rewardText || "");
+      statusEl.dataset.validated = "true";
+      showToast(state.t("loyaltyRewardCodeValid").replace("{rewardText}", data.rewardText || ""), "success");
+    } else {
+      statusEl.textContent = data.error || state.t("loyaltyRewardCodeInvalid");
+      statusEl.dataset.validated = "false";
+      showToast(data.error || state.t("loyaltyRewardCodeInvalid"), "error");
+    }
+  } catch (e) {
+    console.error("Reward code validation failed:", e);
+    statusEl.textContent = state.t("loyaltyRewardCodeError");
+    statusEl.dataset.validated = "false";
+    showToast(state.t("loyaltyRewardCodeError"), "error");
+  } finally {
+    input.disabled = false;
+  }
+});
+
 document.getElementById("payNakitBtn").addEventListener("click", () => setPaymentType("nakit"));
 
 document.getElementById("payKartBtn").addEventListener("click", () => setPaymentType("kart"));

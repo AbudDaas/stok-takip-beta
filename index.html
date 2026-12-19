@@ -487,6 +487,13 @@
             <input id="loyaltyRewardUse" type="checkbox" />
             <span id="loyaltyRewardUseText"></span>
           </label>
+          <div id="loyaltyRewardCodeRow" style="display:none; margin-top:8px;">
+            <label class="checkbox-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
+              <input id="loyaltyRewardCodeInput" type="text" style="flex:1; min-width:140px; text-transform:uppercase; letter-spacing:1px;" data-i18n-placeholder="loyaltyRewardCodePh" placeholder="Ödül kodu (örn. A1B2C3)" maxlength="7" autocomplete="off" />
+              <button type="button" class="btn btn-sm" id="loyaltyRewardCodeValidateBtn" data-i18n="loyaltyRewardCodeBtn">Doğrula</button>
+            </label>
+            <p id="loyaltyRewardCodeStatus" class="card-subtitle" style="margin:6px 0 0;"></p>
+          </div>
         </div>
 
         <div id="loyaltyRedeemRow" class="form-row two-col" style="display:none;">
@@ -1283,6 +1290,10 @@
             <input id="loyaltyApproveNew" type="checkbox" />
             <span data-i18n="loyaltyApproveNewLabel">Yeni üyeyi ben onaylayayım (damgalar otomatik işler)</span>
           </label>
+          <label class="field-label" data-i18n="loyaltyWorkerUrlLabel">Worker API URL</label>
+          <input id="loyaltyWorkerUrl" type="url" placeholder="https://your-worker.your-subdomain.workers.dev" style="margin-top:4px;" />
+          <label class="field-label" data-i18n="businessIdLabel">İşletme ID (Firestore)</label>
+          <input id="businessId" type="text" placeholder="Firestore belge ID (örn. isletmeler/xxx)" style="margin-top:4px;" />
           </div>
           <div id="loyaltyPointsConfig" style="display:none;">
           <label class="field-label" data-i18n="loyaltyEarnRateLabel">Kaç TL harcamada 1 puan?</label>

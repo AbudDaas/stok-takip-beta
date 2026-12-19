@@ -729,10 +729,27 @@ function completeSaleImpl() {
 
     // Damga kartı: "hediyeyi kullan" işaretliyse hediye indirimi uygulanır (hak satış kaydedilince düşer).
     let rewardUsed = false;
+    let rewardCode = null;
     const rewardBox = document.getElementById("loyaltyRewardUse");
+    const rewardCodeInput = document.getElementById("loyaltyRewardCodeInput");
+
+    // Geçici bir doğrulama durumu tutmak için dataset veya state kullanabiliriz,
+    // ancak `rewardCodeValidated` elementinin varlığına güveniyorduk.
+    // Index.html'de öyle bir id yok. rewardCodeStatus elementinin içeriğine bakalım.
+    const rewardCodeStatus = document.getElementById("loyaltyRewardCodeStatus");
+    const isCodeValidated = rewardCodeStatus && rewardCodeStatus.dataset.validated === "true";
+
     if (state.loyaltyEnabled && state.loyaltyMode === "stamps" && pickedCustomer && (pickedCustomer.rewards || 0) > 0 && rewardBox && rewardBox.checked) {
       rewardUsed = true;
       discount = Math.min(discount + (Number(state.loyaltyRewardValue) || 0), subtotal);
+    }
+    // Ödül kodu doğrulaması (müşteriye özel kod ile hediye kullanımı)
+    if (state.loyaltyEnabled && state.loyaltyMode === "stamps" && pickedCustomer && rewardCodeInput && isCodeValidated) {
+      rewardCode = rewardCodeInput.value.trim().toUpperCase();
+      if (!rewardCode) {
+        showToast(state.t("loyaltyRewardCodePh"), "error");
+        return;
+      }
     }
 
     const total = Math.max(0, subtotal - discount);
@@ -808,6 +825,7 @@ function completeSaleImpl() {
       loyaltyUsed,
       loyaltyEarned: 0,
       loyaltyRewardUsed: rewardUsed,
+      loyaltyRewardCode: rewardCode,
       currency: state.currency,
       usdRate: latestRate(state.exchangeRates, state.currency) || null
     };
@@ -833,6 +851,41 @@ function completeSaleImpl() {
         newSale.loyaltyStamp = true;
         newSale.loyaltyRewardGranted = awardStamp(pickedCustomer);
         if (newSale.loyaltyRewardGranted) showToast(state.t("loyaltyRewardEarned"), "success");
+      }
+      // Ödül kodu varsa backend ile doğrula ve kullan (idempotent)
+      if (rewardCode && state.loyaltyWorkerUrl) {
+        try {
+          const validateRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/validate-reward`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`, "X-Idempotency-Key": `${state.businessId}_validate_${rewardCode}_${saleId}` },
+            body: JSON.stringify({ businessId: state.businessId, rewardCode, customerId: pickedCustomer.id })
+          });
+          const validateData = await validateRes.json();
+          if (!validateData.ok || !validateData.valid) {
+            showToast(validateData.error || state.t("loyaltyRewardCodeInvalid"), "error");
+            state.sales.pop(); // satışı geri al
+            return;
+          }
+          // Kodu kullan (redeem) - stamp kartı sıfırlanır
+          const redeemRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/redeem-reward`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`, "X-Idempotency-Key": `${state.businessId}_redeem_${rewardCode}_${saleId}` },
+            body: JSON.stringify({ businessId: state.businessId, rewardCode, saleId, customerId: pickedCustomer.id })
+          });
+          const redeemData = await redeemRes.json();
+          if (!redeemData.ok) {
+            showToast(redeemData.error || state.t("loyaltyRewardCodeError"), "error");
+            state.sales.pop(); // satışı geri al
+            return;
+          }
+          newSale.loyaltyRewardRedeemed = true;
+          newSale.loyaltyRewardRedeemedAt = redeemData.redeemedAt;
+        } catch (e) {
+          console.error("Reward code validation/redeem failed:", e);
+          showToast(state.t("loyaltyRewardCodeError"), "error");
+          state.sales.pop();
+          return;
+        }
       }
       publishCard(pickedCustomer);
     }

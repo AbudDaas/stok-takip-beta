@@ -11,6 +11,9 @@ import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening } from './3
 import { renderWasteReport } from './35-waste.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
+import { state } from './00-state.js';
+import { showToast } from './02-utils.js';
+import { logAudit } from './03-staff-roles.js';
 
 export function getReturnedQtyForItem(saleId, itemName) {
     return state.returns
@@ -95,6 +98,33 @@ export function confirmReturn() {
         cust.loyaltyPoints = (cust.loyaltyPoints || 0) - back;
       }
     }
+
+    // Backend ile sadakat işlemini tersine çevir (eğer satışta sadakat bileşeni varsa)
+    if (sale.customerId && state.loyaltyEnabled && state.loyaltyWorkerUrl && (
+      (sale.loyaltyEarned && sale.loyaltyEarned > 0) ||
+      (sale.loyaltyUsed && sale.loyaltyUsed > 0) ||
+      sale.loyaltyStamp ||
+      sale.loyaltyRewardUsed
+    )) {
+      try {
+        const reverseRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/reverse`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`,
+            "X-Idempotency-Key": `${state.businessId}_reverse_${sale.id}_${Date.now()}`
+          },
+          body: JSON.stringify({ businessId: state.businessId, saleId: sale.id, customerId: sale.customerId, reason: "refund" })
+        });
+        const reverseData = await reverseRes.json();
+        if (!reverseData.ok) {
+          console.warn("Loyalty reverse failed:", reverseData.error);
+        }
+      } catch (e) {
+        console.error("Loyalty reverse error:", e);
+      }
+    }
+
     logAudit("İade alındı", `${formatTL(totalRefund)} (${returnItems.length} ürün)`);
     save();
     renderAll();
@@ -117,6 +147,33 @@ export function cancelSale(saleId) {
       }
     });
     reverseSaleLoyalty(sale);
+
+    // Backend ile sadakat işlemini tersine çevir (eğer satışta sadakat bileşeni varsa)
+    if (sale.customerId && state.loyaltyEnabled && state.loyaltyWorkerUrl && (
+      (sale.loyaltyEarned && sale.loyaltyEarned > 0) ||
+      (sale.loyaltyUsed && sale.loyaltyUsed > 0) ||
+      sale.loyaltyStamp ||
+      sale.loyaltyRewardUsed
+    )) {
+      try {
+        const reverseRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/reverse`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`,
+            "X-Idempotency-Key": `${state.businessId}_reverse_${sale.id}_${Date.now()}`
+          },
+          body: JSON.stringify({ businessId: state.businessId, saleId: sale.id, customerId: sale.customerId, reason: "cancel" })
+        });
+        const reverseData = await reverseRes.json();
+        if (!reverseData.ok) {
+          console.warn("Loyalty reverse failed:", reverseData.error);
+        }
+      } catch (e) {
+        console.error("Loyalty reverse error:", e);
+      }
+    }
+
     state.sales = state.sales.filter((s) => s.id !== saleId);
     logAudit("Satış iptal edildi", formatTL(sale.total));
     save();
