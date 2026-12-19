@@ -54,6 +54,7 @@ import { getSupplierBalance } from "../js/09-suppliers.js";
 import { isInPeriod } from "../js/08-sales-returns.js";
 import { caseCostToUnitCost, casesToUnits, getCaseSize } from "../js/26-case-units.js";
 import { buildMovement, recordStockMovement, loadStockMovements, renderMovementRows } from "../js/25-stock-movements.js";
+import { PLANS, normalizePlan, limitFor, checkLimit as planCheckLimit } from "../js/59-plans.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
 let passed = 0;
@@ -1919,6 +1920,52 @@ test("hesap silme: onay kelimesi dile göre, büyük/küçük harf ve boşluk ö
 test("hesap silme: parçalama ve alt koleksiyon listesi arşiv/denetim/hata/yedek içerir", () => {
   assert.deepStrictEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
   for (const c of ["satislar", "denetim", "hatalar", "backups", "stokHareketleri"]) assert.ok(SUBCOLLECTIONS.includes(c));
+});
+
+
+test("plan: eksik/geçersiz plan pro sayılır", () => {
+  assert.equal(normalizePlan(undefined), "pro");
+  assert.equal(normalizePlan("hack"), "pro");
+  assert.equal(normalizePlan("baslangic"), "baslangic");
+  assert.equal(normalizePlan("__proto__"), "pro");
+});
+
+test("plan: limitler öneriyle aynı", () => {
+  assert.equal(limitFor("baslangic", "products"), 500);
+  assert.equal(limitFor("baslangic", "staff"), 2);
+  assert.equal(limitFor("baslangic", "branches"), 1);
+  assert.equal(limitFor("pro", "staff"), 15);
+  assert.equal(limitFor("pro", "branches"), 5);
+  assert.equal(limitFor("pro", "products"), Infinity);
+  assert.equal(limitFor("kurumsal", "branches"), Infinity);
+  assert.ok(Object.keys(PLANS).length === 3);
+});
+
+test("plan: checkLimit sınırda ve kısmi ekleme", () => {
+  assert.equal(planCheckLimit("baslangic", "products", 499, 1).ok, true);
+  assert.equal(planCheckLimit("baslangic", "products", 500, 1).ok, false);
+  const r = planCheckLimit("baslangic", "products", 495, 10);
+  assert.equal(r.ok, false);
+  assert.equal(r.room, 5);
+  assert.equal(planCheckLimit("baslangic", "products", 600, 1).room, 0);
+  assert.equal(planCheckLimit("kurumsal", "products", 99999, 100).ok, true);
+});
+
+test("plan: rules'ta plan alanı sahip/patron için korumalı", async () => {
+  const fs = await import("fs");
+  const rules = fs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+  assert.ok(/hasAny\(\['chainOwnerUid', 'accountDisabled', 'disabledAt', 'plan'\]\)/.test(rules), "touchesProtected plan içermiyor");
+  assert.ok(rules.includes("!('plan' in request.resource.data)"), "create plan'sız olmalı");
+  assert.ok(rules.includes("hasAny(['plan'])"), "patron plan değiştirememeli");
+  const m = rules.match(/function staffFieldsOk\(\)[\s\S]*?\n    }/)[0];
+  assert.ok(!m.includes("'plan'"), "çalışan plan yazamamalı");
+});
+
+test("plan: cloudPayload plan yazmıyor", async () => {
+  const fs = await import("fs");
+  const src = fs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
+  const fn = src.match(/export function cloudPayload\(\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(!/\bplan\b/.test(fn), "cloudPayload plan içermemeli");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
