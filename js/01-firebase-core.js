@@ -354,6 +354,7 @@ export function attachFirestoreListener() {
           state.accountType = data.accountType || "standalone";
           state.auditLog = data.auditLog || [];
           state.staffMembers = data.staffMembers || [];
+          state.plan = data.plan || "";
           state.ownerPin = data.ownerPin || "";
           state.masterCatalog = data.masterCatalog || [];
           // Uygulama çevrimdışıyken kapanmış olabilir: bekleyen değişiklikleri geri yükle

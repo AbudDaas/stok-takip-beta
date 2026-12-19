@@ -80,6 +80,7 @@ state.activeSupplierId = null;
 state.accountType = "standalone";
 state.auditLog = [];
 state.staffMembers = [];
+state.plan = ""; // yalnız yönetici yazar; boşsa "pro" sayılır
 state.currentStaff = null;
 state.ownerPin = "";
 state.masterCatalog = [];

@@ -10,6 +10,7 @@ import { renderTransferPanel } from './44-branch-transfer.js';
 import { renderCombinedOrders } from './45-combined-orders.js';
 import { renderChainReports } from './46-chain-reports.js';
 import { renderTrend } from './50-trend-system.js';
+import { allowAdd } from './59-plans.js';
 import { renderOwnerStaff } from './48-owner-staff.js';
 
 export function calcTodaySalesTotal(salesArr) {
@@ -230,6 +231,7 @@ export function createBranch() {
       showToast(state.t("branchFieldsRequired"), "error");
       return;
     }
+    if (!allowAdd("branches", (state.loadedBranches || []).length)) return;
 
     state.currentUser
       .getIdToken()

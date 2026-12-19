@@ -1,3 +1,4 @@
+import { PLANS, normalizePlan } from './59-plans.js';
 import { state } from './00-state.js';
 import { locale } from './01-firebase-core.js';
 import { escapeHtml, isAdminConfigured, showToast } from './02-utils.js';
@@ -90,6 +91,13 @@ export function renderAdminBusinessList(list) {
                 <input type="number" min="0" class="admin-branch-limit-input" data-uid="${b.uid}" placeholder="∞" />
                 <button class="admin-branch-limit-save-btn" data-uid="${b.uid}">${state.t("adminSaveBtn")}</button>
               </div>
+              <div class="admin-branch-limit-row">
+                <label>${state.t("planCardTitle")}</label>
+                <select class="admin-plan-select" data-uid="${b.uid}">
+                  ${Object.keys(PLANS).map((k) => `<option value="${k}">${PLANS[k].name}</option>`).join("")}
+                </select>
+                <button class="admin-plan-save-btn" data-uid="${b.uid}">${state.t("adminSaveBtn")}</button>
+              </div>
               <div class="admin-branches-list" id="adminBranches-${b.uid}"></div>
             </div>
             <button class="admin-toggle-btn" data-uid="${b.uid}" data-active="${b.active}">${toggleLabel}</button>
@@ -98,6 +106,20 @@ export function renderAdminBusinessList(list) {
       .join("");
 
     list.forEach((b) => loadBranchesForAdmin(b.uid));
+    list.forEach((b) => {
+      state.db.collection("isletmeler").doc(b.uid).get().then((d) => {
+        const sel = listEl.querySelector(`.admin-plan-select[data-uid="${b.uid}"]`);
+        if (sel && d.exists) sel.value = normalizePlan(d.data().plan);
+      }).catch(() => {});
+    });
+    listEl.querySelectorAll(".admin-plan-save-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sel = listEl.querySelector(`.admin-plan-select[data-uid="${btn.dataset.uid}"]`);
+        state.db.collection("isletmeler").doc(btn.dataset.uid).set({ plan: sel.value }, { merge: true })
+          .then(() => showToast(state.t("adminBranchLimitSaved"), "success"))
+          .catch((e) => { console.error(e); showToast(state.t("adminToggleError"), "error"); });
+      });
+    });
 
     listEl.querySelectorAll(".admin-toggle-btn").forEach((btn) => {
       btn.addEventListener("click", () => {

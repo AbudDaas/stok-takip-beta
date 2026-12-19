@@ -60,7 +60,7 @@ service cloud.firestore {
     // Kendi dokümanında değiştirilemeyecek (yetki) alanlar
     function touchesProtected() {
       return request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny(['chainOwnerUid', 'accountDisabled', 'disabledAt']);
+        .hasAny(['chainOwnerUid', 'accountDisabled', 'disabledAt', 'plan']);
     }
 
     match /isletmeler/{id} {
@@ -73,7 +73,8 @@ service cloud.firestore {
       allow create: if isAdmin()
                     || (isSelf(id)
                         && !('chainOwnerUid' in request.resource.data)
-                        && !('accountDisabled' in request.resource.data));
+                        && !('accountDisabled' in request.resource.data)
+                        && !('plan' in request.resource.data));
 
       allow update: if isAdmin()
                     || (isSelf(id) && notClosed(resource) && !touchesProtected())
@@ -81,7 +82,8 @@ service cloud.firestore {
                     || (isStaffOf(id) && notClosed(resource) && staffFieldsOk())
                     // patron: şubesini yönetir/kapatır ama sahipliği değiştiremez
                     || (isChainOwnerOf(resource)
-                        && request.resource.data.get('chainOwnerUid', '') == request.auth.uid);
+                        && request.resource.data.get('chainOwnerUid', '') == request.auth.uid
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plan']));
 
       // Silme: yalnız admin; ya da bağımsız (şubesiz/patronsuz) işletme sahibi, hesap silme işaretiyle
       allow delete: if isAdmin()
@@ -122,6 +124,11 @@ service cloud.firestore {
           && entry == request.resource.data.id;
         allow update: if isAdmin();
         allow delete: if isAdmin() || deletingAccount(id);
+      }
+
+      // satış arşivi: çalışan da eski satışı görüp iade/iptal edebilsin (okuma + geri taşıyınca silme)
+      match /satislar/{s} {
+        allow read, delete: if isStaffOf(id) && notClosed(get(/databases/$(database)/documents/isletmeler/$(id)));
       }
 
       // yedekler, stokHareketleri ve diğer tüm alt koleksiyonlar (sahip / patron / admin)

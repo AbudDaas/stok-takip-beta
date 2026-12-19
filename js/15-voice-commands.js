@@ -8,6 +8,7 @@ import { getCustomerDebt } from './06-veresiye.js';
 import { addToCart, calcLineTotal, clearCart, completeSale, renderCart } from './07-kasa-checkout.js';
 import { callGeminiWithRetry } from './16-bulk-scan-ai.js';
 import { renderAll, switchTab } from './20-navigation.js';
+import { allowAdd } from './59-plans.js';
 
 export function getSpeechRecognitionClass() {
     return window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -326,6 +327,7 @@ export function handleVoiceCommandAction(parsed) {
         showToast(state.t("voiceCommandError"), "error");
         return;
       }
+      if (!allowAdd("products", state.products.length)) return;
       showVoiceCommandConfirm(`${state.t("voiceConfirmAddProduct")}: ${name} (${formatTL(price)})`, () => {
         const voiceProduct = mkProduct(name, params.category || state.t("categoryOtherDefault"), Number(params.qty) || 0, 5, price, "", "adet", 0);
         state.products.push(voiceProduct);

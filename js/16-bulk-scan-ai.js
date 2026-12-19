@@ -6,6 +6,7 @@ import { findBarcodesOnlineForCandidates } from './07-kasa-checkout.js';
 import { cleanOldPriceChanges } from './11-bread-orders.js';
 import { recordStockMovement } from './25-stock-movements.js';
 import { renderAll, switchTab } from './20-navigation.js';
+import { allowAdd, roomFor } from './59-plans.js';
 
 export function callGeminiWithRetry(base64, prompt, maxRetries) {
     maxRetries = maxRetries || 3;
@@ -246,10 +247,13 @@ export function closeBulkScanModal() {
 export function addAllBulkScanProducts() {
     const checks = document.querySelectorAll(".bulk-result-check");
     let addedCount = 0;
+    let scanRoom = roomFor("products", state.products.length, checks.length);
     checks.forEach((chk) => {
       if (!chk.checked) return;
       const candidate = state.bulkScanCandidates[Number(chk.dataset.index)];
       if (!candidate) return;
+      if (scanRoom <= 0) { allowAdd("products", state.products.length); return; }
+      scanRoom--;
       state.products.push(
         mkProduct(
           candidate.name,

@@ -1,3 +1,4 @@
+import { renderPlanInfo } from './59-plans.js';
 import { state } from './00-state.js';
 import { renderBulkPriceSettings } from './36-bulk-price.js';
 import { renderCreditSettings, renderOverdueList } from './37-credit-control.js';
@@ -25,6 +26,7 @@ import { loadAutoBackups, renderBrandIdentitySettings, renderDataSize, renderDel
 
 export function renderAll() {
     renderHome();
+    renderPlanInfo();
     const searchEl = document.getElementById("searchBox");
     const search = (searchEl ? searchEl.value : "").toLowerCase().trim();
     const list = document.getElementById("productList");

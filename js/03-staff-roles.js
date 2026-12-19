@@ -6,6 +6,7 @@ import { reapplySimpleModeIfSet } from './18-settings-backup.js';
 import { switchTab } from './20-navigation.js';
 import { enterOwnerMode, leaveOwnerMode, OWNER_TABS } from './40-owner-console.js';
 import { blockedFor } from './47-staff-permissions.js';
+import { allowAdd } from './59-plans.js';
 import { createLoginFlow, disableStaffLogin } from './49-staff-accounts.js';
 import { clearPinFailures, hashPin, isHashedPin, lockRemainingMs, registerPinFailure, verifyPin } from './42-pin-security.js';
 
@@ -183,6 +184,7 @@ export async function addStaffMember() {
       return;
     }
 
+    if (!allowAdd("staff", state.staffMembers.length)) return;
     const pinHash = await hashPin(pin);
     state.staffMembers.push({ id: genId(), name, pinHash, role });
     save();
