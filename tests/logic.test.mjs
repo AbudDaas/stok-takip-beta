@@ -57,6 +57,7 @@ import { buildMovement, recordStockMovement, loadStockMovements, renderMovementR
 import { PLANS, normalizePlan, limitFor, checkLimit as planCheckLimit } from "../js/59-plans.js";
 import { parseNumber, parseCsvText, detectColumns, mapRows, splitExisting, templateRows } from "../js/60-import-mapper.js";
 import { setupSteps, setupProgress } from "../js/61-setup-checklist.js";
+import { daysLeft, expirySummary, parseDateCell } from "../js/62-expiry.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
 let passed = 0;
@@ -2045,6 +2046,50 @@ test("kurulum listesi: adımlar ve ilerleme", () => {
   const all = setupSteps({ products: [1, 2, 3], businessName: "A", sales: [1], backedUp: true });
   assert.equal(setupProgress(all).complete, true);
   assert.equal(setupSteps({ products: [1, 2], businessName: "A", sales: [1], backedUp: true })[0].done, false);
+});
+
+
+test("SKT: kalan gün hesabı ve geçersiz tarih", () => {
+  const now = new Date(2026, 11, 20, 15, 30);
+  assert.equal(daysLeft("2026-12-20", now), 0);
+  assert.equal(daysLeft("2026-12-27", now), 7);
+  assert.equal(daysLeft("2026-12-19", now), -1);
+  assert.equal(daysLeft("2026-02-31", now), null);
+  assert.equal(daysLeft("", now), null);
+  assert.equal(daysLeft("31.12.2026", now), null);
+});
+
+test("SKT: özet yalnız stokta olanları sayar; geçmiş ve yaklaşan ayrılır", () => {
+  const now = new Date(2026, 11, 20);
+  const ps = [
+    { name: "a", qty: 3, expiryDate: "2026-12-10" },
+    { name: "b", qty: 1, expiryDate: "2026-12-25" },
+    { name: "c", qty: 0, expiryDate: "2026-12-10" },
+    { name: "d", qty: 5, expiryDate: "2027-06-01" },
+    { name: "e", qty: 5 },
+    { name: "f", qty: 0, warehouseQty: 2, expiryDate: "2026-12-21" }
+  ];
+  const r = expirySummary(ps, now);
+  assert.deepEqual(r.expired.map((p) => p.name), ["a"]);
+  assert.deepEqual(r.soon.map((p) => p.name), ["b", "f"]);
+});
+
+test("SKT: Excel hücresi tarihleri (metin, noktalı, seri sayı) okunur", () => {
+  assert.equal(parseDateCell("2027-03-31"), "2027-03-31");
+  assert.equal(parseDateCell("31.03.2027"), "2027-03-31");
+  assert.equal(parseDateCell("1/4/2027"), "2027-04-01");
+  assert.equal(parseDateCell(46477), "2027-03-31");
+  assert.equal(parseDateCell("31.02.2027"), null);
+  assert.equal(parseDateCell("yarın"), null);
+  assert.equal(parseDateCell(""), null);
+  assert.equal(parseDateCell(12), null);
+});
+
+test("SKT: aktarımda SKT sütunu okunur, şablonda var", () => {
+  const r = mapRows([["Ürün adı", "SKT"], ["Yoğurt", "15.01.2027"], ["Su", ""]]);
+  assert.equal(r.items[0].expiryDate, "2027-01-15");
+  assert.equal(r.items[1].expiryDate, null);
+  assert.equal(mapRows(templateRows()).items[0].expiryDate, "2027-03-31");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
