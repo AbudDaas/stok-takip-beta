@@ -1904,3 +1904,8 @@ body.owner-mode #app > .stats-grid{display:none;}
 .owner-card .form-row{margin-top:6px;}
 
 .trend-badge{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--surface-2,#eee);font-size:12px;margin-right:6px;}
+
+/* Başlangıç kontrol listesi */
+.setup-step{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--border,rgba(0,0,0,.08));padding:10px 0;font:inherit;color:inherit;cursor:pointer;}
+.setup-step.done{opacity:.55;text-decoration:line-through;cursor:default;}
+.setup-hide{background:none;border:0;color:var(--text-muted);font-size:12px;padding:10px 0 0;cursor:pointer;text-decoration:underline;}

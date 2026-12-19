@@ -1,4 +1,5 @@
 import { state } from './00-state.js';
+import { markBackupDone } from './61-setup-checklist.js';
 import { applyBackupExtras, buildFullBackup } from './31-history-conversion.js';
 import { estimateDocBytes, validateBackup } from './43-data-guard.js';
 import { getBusinessId, uploadImage } from './32-image-storage.js';
@@ -270,6 +271,7 @@ export function downloadBackup() {
     const dateStr = new Date().toISOString().slice(0, 10);
     a.href = url;
     a.download = `bakkal-yedek-${dateStr}.json`;
+    markBackupDone();
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

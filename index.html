@@ -182,6 +182,7 @@
     <!-- SEKME: ÜRÜNLER -->
     <!-- SEKME: ÖZET (ilk ekran) -->
     <section id="tab-home" class="tab-panel active">
+      <div id="setupChecklist" class="card" style="display:none;"></div>
       <div id="homeRoot" class="home"></div>
     </section>
 
@@ -305,6 +306,9 @@
         <input id="csvImportInput" type="file" accept=".csv,.xlsx,.xls" style="display:none;" />
         <button id="csvImportBtn" class="btn btn-block">
           <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> <span data-i18n="csvImportBtn">Excel/CSV dosyası seç</span>
+        </button>
+        <button id="importTemplateBtn" class="btn btn-block" type="button" style="margin-top:8px;">
+          <i class="fa-solid fa-download" aria-hidden="true"></i> <span data-i18n="importTemplateBtn">Boş şablonu indir</span>
         </button>
       </div>
 
