@@ -215,6 +215,8 @@ export function addProduct() {
 
     const newProduct = mkProduct(name, category, qty, min, price, barcode, unit, costPrice);
     newProduct.supplierId = supplierInput.value || null;
+    const newExpiryEl = document.getElementById("newExpiryDate");
+    if (newExpiryEl && newExpiryEl.value) newProduct.expiryDate = newExpiryEl.value;
     if (state.pendingProductImage) newProduct.image = state.pendingProductImage;
     const scaleCodeInput = document.getElementById("newScaleCode");
     if (scaleCodeInput && scaleCodeInput.value.trim()) newProduct.teraziKodu = scaleCodeInput.value.trim();
@@ -231,6 +233,7 @@ export function addProduct() {
     recordStockMovement({ product: newProduct, type: "initial", before: 0, after: newProduct.qty });
     logAudit("Ürün eklendi", `${name} (${qty} adet, ${formatTL(price)})`);
     nameInput.value = "";
+    if (newExpiryEl) newExpiryEl.value = "";
     catInput.value = "";
     minInput.value = "5";
     qtyInput.value = "0";
@@ -1092,6 +1095,7 @@ export function importProductsFromRows(rows) {
 
     toAdd.forEach((it) => {
       const p = mkProduct(it.name, it.category, it.qty, it.min, it.price, it.barcode, it.unit, it.costPrice);
+      if (it.expiryDate) p.expiryDate = it.expiryDate;
       state.products.push(p);
       recordStockMovement({ product: p, type: "initial", before: 0, after: p.qty, note: "Excel/CSV" });
     });

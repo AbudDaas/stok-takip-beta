@@ -1909,3 +1909,7 @@ body.owner-mode #app > .stats-grid{display:none;}
 .setup-step{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--border,rgba(0,0,0,.08));padding:10px 0;font:inherit;color:inherit;cursor:pointer;}
 .setup-step.done{opacity:.55;text-decoration:line-through;cursor:default;}
 .setup-hide{background:none;border:0;color:var(--text-muted);font-size:12px;padding:10px 0 0;cursor:pointer;text-decoration:underline;}
+.expiry-alert-bad{border-inline-start:4px solid #c0392b;}
+.expiry-alert{padding:4px 12px;}
+.expiry-alert-bad{border-inline-start:4px solid #c0392b;}
+.expiry-alert{padding:4px 12px;}

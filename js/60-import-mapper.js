@@ -1,6 +1,8 @@
 // Excel/CSV ürün aktarımı: sütun başlıklarını otomatik eşler, sayıları (12,50 / 1.250,75) okur,
 // dosya içindeki tekrarları ve hatalı satırları ayırır. Saf mantık; arayüz 05-products.js'te.
 
+import { parseDateCell } from './62-expiry.js';
+
 function fold(s) {
   return String(s == null ? "" : s)
     .toLowerCase()
@@ -16,16 +18,17 @@ const ALIASES = {
   price: ["fiyat", "satisfiyati", "satis", "price", "satisfiyat", "سعر", "السعر"],
   costPrice: ["maliyet", "alis", "alisfiyati", "alisfiyat", "cost", "costprice", "maliyetfiyati"],
   barcode: ["barkod", "barcode", "kod", "barkodno", "الباركود"],
-  unit: ["birim", "unit", "olcubirimi", "الوحدة"]
+  unit: ["birim", "unit", "olcubirimi", "الوحدة"],
+  expiry: ["skt", "sonkullanma", "sonkullanmatarihi", "expiry", "expirydate", "bestbefore", "تاريخالانتهاء"]
 };
 
-export const TEMPLATE_HEADERS = ["Ürün adı", "Kategori", "Adet", "Min stok", "Satış fiyatı", "Alış fiyatı", "Barkod", "Birim"];
+export const TEMPLATE_HEADERS = ["Ürün adı", "Kategori", "Adet", "Min stok", "Satış fiyatı", "Alış fiyatı", "Barkod", "Birim", "SKT"];
 
 export function templateRows() {
   return [
     TEMPLATE_HEADERS,
-    ["Süt 1 L", "Süt Ürünleri", 24, 6, 32.5, 27, "8690000000011", "adet"],
-    ["Domates", "Sebze", 15.5, 5, 45, 35, "", "kg"]
+    ["Süt 1 L", "Süt Ürünleri", 24, 6, 32.5, 27, "8690000000011", "adet", "2027-03-31"],
+    ["Domates", "Sebze", 15.5, 5, 45, 35, "", "kg", ""]
   ];
 }
 
@@ -134,7 +137,8 @@ export function mapRows(rows, defaultCategory = "Diğer") {
       category: String(get("category") == null ? "" : get("category")).trim() || defaultCategory,
       qty, min, price, costPrice,
       barcode,
-      unit: normUnit(get("unit"))
+      unit: normUnit(get("unit")),
+      expiryDate: parseDateCell(get("expiry"))
     });
   }
   return { items, issues, hasHeader };

@@ -183,6 +183,7 @@
     <!-- SEKME: ÖZET (ilk ekran) -->
     <section id="tab-home" class="tab-panel active">
       <div id="setupChecklist" class="card" style="display:none;"></div>
+      <div id="expiryAlert" class="card" style="display:none;"></div>
       <div id="homeRoot" class="home"></div>
     </section>
 
@@ -230,6 +231,10 @@
             <i class="fa-solid fa-image" style="color:var(--text-muted);"></i>
           </div>
           <input id="newProductPhotoInput" type="file" accept="image/*" style="flex:1;" />
+        </div>
+        <div class="form-row" style="margin-top:12px;">
+          <label class="field-label" for="newExpiryDate" data-i18n="expiryDateLabel">Son Kullanma Tarihi (opsiyonel)</label>
+          <input id="newExpiryDate" type="date" />
         </div>
         <div class="form-row barcode-row" style="margin-top:12px;">
           <input id="newBarcode" type="text" data-i18n-placeholder="barcodePh" placeholder="Barkod (opsiyonel)" />
