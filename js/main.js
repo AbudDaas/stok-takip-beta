@@ -3,7 +3,7 @@ import { flushOffline, forgotPassword, importLocalBackup, load, logout, register
 import { showToast } from './02-utils.js';
 import { addStaffMember, enterAsOwner, saveOwnerPin, staffPickerGoBack, submitStaffPickerPin, switchUser } from './03-staff-roles.js';
 import { saveFiscalSettings, toggleFiscalEnabled } from './04-fiscal.js';
-import { openModal, adjustCases, addCaseBarcodeEntry, addExtraBarcode, addPendingCaseBarcode, addPendingExtraBarcode, addProduct, addWarehouseStock, adjustQty, applyPhysicalCount, resetPhysicalCountDraft, closeModal, closePhysicalCountModal, deleteProduct, handleCsvImportFile, handleEditProductPhotoUpload, handleNewProductPhotoUpload, openPhysicalCountModal, printAllQrCodes, printQr, printSelfSourceList, renderPhysicalCountList, resetAll, saveEdit, setQtyManually, transferToShelf, translateMissingProductNames } from './05-products.js';
+import { openModal, adjustCases, addCaseBarcodeEntry, addExtraBarcode, addPendingCaseBarcode, addPendingExtraBarcode, addProduct, addWarehouseStock, adjustQty, applyPhysicalCount, resetPhysicalCountDraft, closeModal, closePhysicalCountModal, deleteProduct, handleCsvImportFile, downloadImportTemplate, handleEditProductPhotoUpload, handleNewProductPhotoUpload, openPhysicalCountModal, printAllQrCodes, printQr, printSelfSourceList, renderPhysicalCountList, resetAll, saveEdit, setQtyManually, transferToShelf, translateMissingProductNames } from './05-products.js';
 import { initAssistant } from './41-smart-assistant.js';
 import { initTransfer } from './44-branch-transfer.js';
 import { initCombinedOrders } from './45-combined-orders.js';
@@ -193,6 +193,8 @@ document.getElementById("closePhysicalCountModalBtn").addEventListener("click", 
 document.getElementById("applyPhysicalCountBtn").addEventListener("click", applyPhysicalCount);
 document.getElementById("resetPhysicalCountBtn").addEventListener("click", resetPhysicalCountDraft);
 document.getElementById("physicalCountSearch").addEventListener("input", (e) => renderPhysicalCountList(e.target.value));
+
+document.getElementById("importTemplateBtn").addEventListener("click", downloadImportTemplate);
 
 document.getElementById("csvImportInput").addEventListener("change", (e) => {
     const file = e.target.files[0];

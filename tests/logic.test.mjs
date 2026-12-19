@@ -55,6 +55,8 @@ import { isInPeriod } from "../js/08-sales-returns.js";
 import { caseCostToUnitCost, casesToUnits, getCaseSize } from "../js/26-case-units.js";
 import { buildMovement, recordStockMovement, loadStockMovements, renderMovementRows } from "../js/25-stock-movements.js";
 import { PLANS, normalizePlan, limitFor, checkLimit as planCheckLimit } from "../js/59-plans.js";
+import { parseNumber, parseCsvText, detectColumns, mapRows, splitExisting, templateRows } from "../js/60-import-mapper.js";
+import { setupSteps, setupProgress } from "../js/61-setup-checklist.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
 let passed = 0;
@@ -1966,6 +1968,83 @@ test("plan: cloudPayload plan yazmıyor", async () => {
   const src = fs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
   const fn = src.match(/export function cloudPayload\(\) \{[\s\S]*?\n\}/)[0];
   assert.ok(!/\bplan\b/.test(fn), "cloudPayload plan içermemeli");
+});
+
+
+test("aktarım: sayılar Türkçe ve İngilizce biçimde okunur", () => {
+  assert.equal(parseNumber("12,50"), 12.5);
+  assert.equal(parseNumber("1.250,75"), 1250.75);
+  assert.equal(parseNumber("1,250.75"), 1250.75);
+  assert.equal(parseNumber("₺ 32"), 32);
+  assert.equal(parseNumber("1.250.000"), 1250000);
+  assert.equal(parseNumber(""), 0);
+  assert.equal(parseNumber(7), 7);
+  assert.ok(Number.isNaN(parseNumber("abc")));
+});
+
+test("aktarım: CSV ayracı (; , tab) ve tırnaklı alan doğru okunur", () => {
+  const a = parseCsvText('\uFEFFÜrün adı;Adet;Fiyat\n"Süt; 1L";5;"32,5"');
+  assert.deepEqual(a[1], ["Süt; 1L", "5", "32,5"]);
+  const b = parseCsvText("ad,adet\nEkmek,10");
+  assert.deepEqual(b[1], ["Ekmek", "10"]);
+  const c = parseCsvText("ad\tadet\nSu\t3");
+  assert.deepEqual(c[1], ["Su", "3"]);
+});
+
+test("aktarım: başlıklar sıradan bağımsız eşlenir (Türkçe karakter ve büyük harf önemsiz)", () => {
+  const m = detectColumns(["BARKOD", "Satış Fiyatı", "ÜRÜN ADI", "Alış Fiyatı", "Min Stok", "Birim", "Adet", "Kategori"]);
+  assert.deepEqual(m, { barcode: 0, price: 1, name: 2, costPrice: 3, min: 4, unit: 5, qty: 6, category: 7 });
+});
+
+test("aktarım: mapRows ürünleri çıkarır, hatalı ve tekrar eden satırları ayırır", () => {
+  const rows = [
+    ["Ürün adı", "Kategori", "Adet", "Satış fiyatı", "Barkod", "Birim"],
+    ["Süt", "Süt Ürünleri", "24", "32,5", 8690000000011, "adet"],
+    ["Domates", "", "15,5", "45", "", "Kg"],
+    ["süt", "x", "1", "1", "", ""],
+    ["Bozuk", "x", "abc", "1", "", ""],
+    ["Eksi", "x", "-3", "1", "", ""],
+    ["", "", "", "", "", ""],
+    ["", "x", "1", "1", "", ""]
+  ];
+  const r = mapRows(rows, "Diğer");
+  assert.equal(r.hasHeader, true);
+  assert.equal(r.items.length, 2);
+  assert.equal(r.items[0].barcode, "8690000000011");
+  assert.equal(r.items[0].price, 32.5);
+  assert.equal(r.items[1].category, "Diğer");
+  assert.equal(r.items[1].unit, "kg");
+  assert.equal(r.items[1].qty, 15.5);
+  assert.equal(r.issues.duplicateInFile, 1);
+  assert.equal(r.issues.invalid, 2);
+  assert.equal(r.issues.empty, 1);
+});
+
+test("aktarım: başlıksız dosya eski sıra (ad, kategori, adet, fiyat) ile okunur", () => {
+  const r = mapRows([["Ekmek", "Fırın", "10", "8"]]);
+  assert.equal(r.hasHeader, false);
+  assert.equal(r.items[0].qty, 10);
+  assert.equal(r.items[0].price, 8);
+});
+
+test("aktarım: eldeki ürünle aynı ad ya da barkod olanlar ayrılır; şablon kendi kendini okur", () => {
+  const items = mapRows(templateRows()).items;
+  assert.equal(items.length, 2);
+  const s = splitExisting(items, [{ name: "SÜT 1 L", barcode: "" }, { name: "Başka", barcode: "" }]);
+  assert.equal(s.existing, 1);
+  assert.equal(s.fresh.length, 1);
+  const s2 = splitExisting(items, [{ name: "x", barcode: "8690000000011" }]);
+  assert.equal(s2.existing, 1);
+});
+
+test("kurulum listesi: adımlar ve ilerleme", () => {
+  const empty = setupSteps({ products: [], businessName: "", sales: [], backedUp: false });
+  assert.equal(setupProgress(empty).done, 0);
+  const some = setupSteps({ products: [1, 2, 3], businessName: " Bakkal ", sales: [], backedUp: true });
+  assert.deepEqual(some.map((x) => x.done), [true, true, false, true]);
+  const all = setupSteps({ products: [1, 2, 3], businessName: "A", sales: [1], backedUp: true });
+  assert.equal(setupProgress(all).complete, true);
+  assert.equal(setupSteps({ products: [1, 2], businessName: "A", sales: [1], backedUp: true })[0].done, false);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

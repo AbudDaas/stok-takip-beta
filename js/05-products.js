@@ -8,6 +8,7 @@ import { caseCostToUnitCost, casesToUnits, getCaseSize } from './26-case-units.j
 import { callGeminiWithRetry } from './16-bulk-scan-ai.js';
 import { renderAll } from './20-navigation.js';
 import { allowAdd, roomFor } from './59-plans.js';
+import { mapRows, splitExisting, parseCsvText, templateRows } from './60-import-mapper.js';
 import { startCountDraft, setCounted, countProgress, planCountApply, saveDraft, loadDraft, clearDraft } from './57-count-session.js';
 
 export function findProductByExactName(name) {
@@ -1070,45 +1071,55 @@ export function productAlreadyExists(name) {
 
 export function importProductsFromRows(rows) {
     if (!rows.length) return;
+    const { items, issues } = mapRows(rows, state.t("categoryOtherDefault"));
+    const { fresh, existing } = splitExisting(items, state.products);
+    const room = roomFor("products", state.products.length, fresh.length);
+    const toAdd = fresh.slice(0, room);
+    const overLimit = fresh.length - toAdd.length;
+    const bad = issues.invalid + issues.empty;
 
-    const firstCells = rows[0].map((c) => String(c || "").trim().toLowerCase());
-    const hasHeader = firstCells.includes("name") || firstCells.includes("ürün adı") || firstCells.includes("urun adi");
-    const dataRows = hasHeader ? rows.slice(1) : rows;
-
-    let addedCount = 0;
-    let csvRoom = roomFor("products", state.products.length, dataRows.length);
-    let csvSkipped = false;
-    dataRows.forEach((cols) => {
-      const name = String(cols[0] || "").trim();
-      if (!name) return;
-      if (csvRoom <= 0) { csvSkipped = true; return; }
-      const category = String(cols[1] || "").trim() || state.t("categoryOtherDefault");
-      const qty = Number(cols[2]) || 0;
-      const price = Number(cols[3]) || 0;
-      if (productAlreadyExists(name)) return;
-      csvRoom--;
-      const csvProduct = mkProduct(name, category, qty, 5, price, "", "adet", 0);
-      state.products.push(csvProduct);
-      recordStockMovement({ product: csvProduct, type: "initial", before: 0, after: csvProduct.qty, note: "CSV" });
-      addedCount++;
-    });
-
-    if (csvSkipped) allowAdd("products", state.products.length, 1);
-    if (addedCount > 0) {
-      save();
-      renderAll();
-      showToast(state.t("bulkAddedAlert").replace("{n}", addedCount), "success");
-    } else if (csvSkipped) {
-      // limit uyarısı yukarıda gösterildi
-    } else {
-      showToast(state.t("invoiceScanNoItems"), "info");
+    if (!toAdd.length) {
+      if (overLimit > 0) allowAdd("products", state.products.length, 1);
+      else showToast(state.t("invoiceScanNoItems"), "info");
+      return;
     }
+    const summary = state.t("importSummary")
+      .replace("{added}", toAdd.length)
+      .replace("{existing}", existing + issues.duplicateInFile)
+      .replace("{bad}", bad)
+      .replace("{limit}", overLimit);
+    if (!window.confirm(summary)) return;
+
+    toAdd.forEach((it) => {
+      const p = mkProduct(it.name, it.category, it.qty, it.min, it.price, it.barcode, it.unit, it.costPrice);
+      state.products.push(p);
+      recordStockMovement({ product: p, type: "initial", before: 0, after: p.qty, note: "Excel/CSV" });
+    });
+    logAudit("Excel/CSV ile ürün aktarıldı", `${toAdd.length} ürün`);
+    if (overLimit > 0) allowAdd("products", state.products.length, 1);
+    save();
+    renderAll();
+    showToast(state.t("bulkAddedAlert").replace("{n}", toAdd.length), "success");
   }
 
 export function importProductsFromCsv(text) {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    const rows = lines.map((line) => line.split(",").map((c) => c.trim()));
-    importProductsFromRows(rows);
+    importProductsFromRows(parseCsvText(text));
+  }
+
+export function downloadImportTemplate() {
+    const rows = templateRows();
+    if (typeof XLSX !== "undefined") {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Urunler");
+      XLSX.writeFile(wb, "urun-sablonu.xlsx");
+      return;
+    }
+    const csv = "\uFEFF" + rows.map((r) => r.join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "urun-sablonu.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 
 export function handleCsvImportFile(file) {

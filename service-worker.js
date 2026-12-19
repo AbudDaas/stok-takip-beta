@@ -52,6 +52,8 @@ const CORE_ASSETS = [
   "./js/57-count-session.js",
   "./js/58-account-deletion.js",
   "./js/59-plans.js",
+  "./js/60-import-mapper.js",
+  "./js/61-setup-checklist.js",
   "./js/26-case-units.js",
   "./js/27-currency.js",
   "./js/28-order-planning.js",
