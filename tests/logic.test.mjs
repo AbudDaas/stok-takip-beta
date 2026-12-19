@@ -54,6 +54,7 @@ import { getSupplierBalance } from "../js/09-suppliers.js";
 import { isInPeriod } from "../js/08-sales-returns.js";
 import { caseCostToUnitCost, casesToUnits, getCaseSize } from "../js/26-case-units.js";
 import { buildMovement, recordStockMovement, loadStockMovements, renderMovementRows } from "../js/25-stock-movements.js";
+import nodeFs from "node:fs";
 import { PLANS, normalizePlan, limitFor, checkLimit as planCheckLimit } from "../js/59-plans.js";
 import { parseNumber, parseCsvText, detectColumns, mapRows, splitExisting, templateRows } from "../js/60-import-mapper.js";
 import { setupSteps, setupProgress } from "../js/61-setup-checklist.js";
@@ -1954,9 +1955,8 @@ test("plan: checkLimit sınırda ve kısmi ekleme", () => {
   assert.equal(planCheckLimit("kurumsal", "products", 99999, 100).ok, true);
 });
 
-test("plan: rules'ta plan alanı sahip/patron için korumalı", async () => {
-  const fs = await import("fs");
-  const rules = fs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+test("plan: rules'ta plan alanı sahip/patron için korumalı", () => {
+  const rules = nodeFs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
   assert.ok(/hasAny\(\['chainOwnerUid', 'accountDisabled', 'disabledAt', 'plan'\]\)/.test(rules), "touchesProtected plan içermiyor");
   assert.ok(rules.includes("!('plan' in request.resource.data)"), "create plan'sız olmalı");
   assert.ok(rules.includes("hasAny(['plan'])"), "patron plan değiştirememeli");
@@ -1964,9 +1964,8 @@ test("plan: rules'ta plan alanı sahip/patron için korumalı", async () => {
   assert.ok(!m.includes("'plan'"), "çalışan plan yazamamalı");
 });
 
-test("plan: cloudPayload plan yazmıyor", async () => {
-  const fs = await import("fs");
-  const src = fs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
+test("plan: cloudPayload plan yazmıyor", () => {
+  const src = nodeFs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
   const fn = src.match(/export function cloudPayload\(\) \{[\s\S]*?\n\}/)[0];
   assert.ok(!/\bplan\b/.test(fn), "cloudPayload plan içermemeli");
 });
@@ -2090,6 +2089,19 @@ test("SKT: aktarımda SKT sütunu okunur, şablonda var", () => {
   assert.equal(r.items[0].expiryDate, "2027-01-15");
   assert.equal(r.items[1].expiryDate, null);
   assert.equal(mapRows(templateRows()).items[0].expiryDate, "2027-03-31");
+});
+
+
+test("manifest: Play/Lighthouse için ayrı any ve maskable ikonlar, dosyalar mevcut", () => {
+  const m = JSON.parse(nodeFs.readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  const purposes = m.icons.map((i) => i.purpose);
+  assert.ok(purposes.includes("any") && purposes.includes("maskable"), "any ve maskable gerekli");
+  assert.ok(!purposes.some((p) => p.includes(" ")), "any maskable birleşik purpose kullanma");
+  [192, 512].forEach((sz) => {
+    ["any", "maskable"].forEach((pu) => assert.ok(m.icons.some((i) => i.sizes === `${sz}x${sz}` && i.purpose === pu), `${sz} ${pu} yok`));
+  });
+  m.icons.forEach((i) => assert.ok(nodeFs.existsSync(new URL("../" + i.src, import.meta.url)), `ikon dosyası yok: ${i.src}`));
+  assert.ok(m.id && m.start_url && m.scope && m.display === "standalone");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
