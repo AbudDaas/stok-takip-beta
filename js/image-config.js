@@ -3,5 +3,5 @@
 // Bu adresin görünmesi güvenlik riski oluşturmaz; yükleme için Firebase girişi gerekir.
 
 const imageConfig = {
-  workerUrl: "green-sea-b462.abdulrazakdaas0.workers.dev"
+  workerUrl: "bakkal-images.abdulrazakdaas0.workers.dev"
 };
