@@ -50,7 +50,7 @@ export function closeReturnModal() {
     state.activeReturnSaleId = null;
   }
 
-export function confirmReturn() {
+export async function confirmReturn() {
     const sale = state.sales.find((s) => s.id === state.activeReturnSaleId);
     if (!sale) return;
 
@@ -129,7 +129,7 @@ export function confirmReturn() {
     showToast(state.t("returnSuccess"), "success");
   }
 
-export function cancelSale(saleId) {
+export async function cancelSale(saleId) {
     const sale = state.sales.find((s) => s.id === saleId);
     if (!sale) return;
     if (!confirm(`${state.t("confirmCancelSale")}\n${formatTL(sale.total)} ${state.t("confirmCancelSaleDetail")}`)) {
