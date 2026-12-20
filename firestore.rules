@@ -42,9 +42,10 @@ service cloud.firestore {
     function staffFieldsOk() {
       return changedKeys().hasOnly(
         ['products','sales','returns','customers','payments','cashSessions','zReports','giftCards','auditLog','_rev',
-         'breadLog','dailyResetConfig','breadWhatsAppNumber','priceChangeLog','wasteLog','incomingOrders','trendCategory','trendFilters','trendCandidates','trendLastScan']
+         'shiftLog','breadLog','dailyResetConfig','breadWhatsAppNumber','priceChangeLog','wasteLog','incomingOrders','trendCategory','trendFilters','trendCandidates','trendLastScan']
         .concat(staffPerm('suppliers') ? ['suppliers','supplierTransactions','orderTemplates'] : [])
         .concat(staffPerm('expenses') ? ['expenses'] : [])
+        .concat(staffPerm('shifts') ? ['shiftPlan'] : [])
         .concat(staffPerm('incoming') ? ['blockedPhones','blockedIPs'] : [])
         .concat(staffPerm('settings') ? ['receiptSettings','creditControl','loyaltyEnabled','loyaltyEarnRate','loyaltyRedeemRate','loyaltyMode','loyaltyStampGoal','loyaltyReward','loyaltyRewardValue','loyaltyStampMin','loyaltyApproveNew',
               'scaleBarcodeEnabled','scaleBarcodePrefix','scaleBarcodeCodeLength','scaleBarcodeWeightLength','businessName',

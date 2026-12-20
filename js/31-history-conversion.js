@@ -32,7 +32,7 @@ import { convertAmount } from './27-currency.js';
 export const BACKUP_KEYS = [
   "products", "sales", "customers", "payments", "dailyResetConfig", "breadLog", "priceChangeLog", "auditLog",
   "staffMembers", "suppliers", "supplierTransactions", "returns", "expenses", "giftCards", "zReports",
-  "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "exchangeRates", "currency", "perKmDeliveryFee"
+  "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "shiftLog", "shiftPlan", "exchangeRates", "currency", "perKmDeliveryFee"
 ];
 
 /** Verinin derin kopyası (yedek ve dry-run için). */
@@ -244,9 +244,10 @@ export async function createPreConversionBackup() {
  * Yedekte olmayan alana dokunmaz.
  */
 export function applyBackupExtras(backup, target = state) {
-  ["giftCards", "zReports", "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "exchangeRates"].forEach((k) => {
+  ["giftCards", "zReports", "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "shiftLog", "exchangeRates"].forEach((k) => {
     if (Array.isArray(backup[k])) target[k] = backup[k];
   });
+  if (backup.shiftPlan && typeof backup.shiftPlan === "object" && !Array.isArray(backup.shiftPlan)) target.shiftPlan = backup.shiftPlan;
   if (typeof backup.currency === "string" && CURRENCIES[backup.currency]) target.currency = backup.currency;
   if (typeof backup.perKmDeliveryFee === "number") target.perKmDeliveryFee = backup.perKmDeliveryFee;
   const ref = target.originalDocRef || target.docRef;
