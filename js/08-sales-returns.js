@@ -11,9 +11,6 @@ import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening } from './3
 import { renderWasteReport } from './35-waste.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
-import { state } from './00-state.js';
-import { showToast } from './02-utils.js';
-import { logAudit } from './03-staff-roles.js';
 
 export function getReturnedQtyForItem(saleId, itemName) {
     return state.returns
