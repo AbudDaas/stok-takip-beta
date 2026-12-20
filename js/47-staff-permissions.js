@@ -22,7 +22,8 @@ export const PERMISSIONS = [
   { key: "incoming", tab: "tab-incoming-orders", label: "permIncoming", managerDefault: true, cashierDefault: false },
   { key: "settings", tab: "tab-settings", label: "permSettings", managerDefault: true, cashierDefault: false },
   { key: "totals", tab: null, label: "permTotals", managerDefault: true, cashierDefault: false },
-  { key: "staffReport", tab: null, label: "permStaffReport", managerDefault: true, cashierDefault: false }
+  { key: "staffReport", tab: null, label: "permStaffReport", managerDefault: true, cashierDefault: false },
+  { key: "shifts", tab: null, label: "permShifts", managerDefault: true, cashierDefault: false }
 ];
 
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);

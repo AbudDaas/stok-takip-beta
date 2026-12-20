@@ -6,7 +6,7 @@ import { BACKUP_KEYS } from './31-history-conversion.js';
 const ARRAY_KEYS = [
   "products", "sales", "customers", "payments", "dailyResetConfig", "breadLog", "priceChangeLog", "auditLog",
   "staffMembers", "suppliers", "supplierTransactions", "returns", "expenses", "giftCards", "zReports",
-  "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "exchangeRates"
+  "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "shiftLog", "exchangeRates"
 ];
 
 const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -19,6 +19,7 @@ export function validateBackup(b) {
   ARRAY_KEYS.forEach((k) => {
     if (b[k] !== undefined && !Array.isArray(b[k])) errors.push(`${k}: dizi değil`);
   });
+  if (b.shiftPlan !== undefined && !isObj(b.shiftPlan)) errors.push("shiftPlan: nesne değil");
   if (Array.isArray(b.products)) {
     b.products.forEach((p, i) => {
       if (!isObj(p) || typeof p.name !== "string" || !p.name.trim()) return errors.push(`products[${i}]: ad yok`);

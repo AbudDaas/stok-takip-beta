@@ -11,6 +11,7 @@ import { state } from './00-state.js';
 import { save } from './01-firebase-core.js';
 import { formatMoney, genId, showToast } from './02-utils.js';
 import { getActorName, logAudit } from './03-staff-roles.js';
+import { currentShiftId } from './63-shifts.js';
 import { latestRate, sanitizeRate } from './27-currency.js';
 
 /** Yerel takvime göre "YYYY-MM-DD". */
@@ -113,12 +114,12 @@ export function netCashMoves(moves) {
  * Saf: hareket ekler. Hata: tutar geçersiz → { error: "amount" }, sebep boş → { error: "reason" }.
  * Çıkış için sebep zorunludur (hırsızlık/kayıp takibi).
  */
-export function addCashMove(sessions, { key, dir, amount, reason, by, now, id }) {
+export function addCashMove(sessions, { key, dir, amount, reason, by, now, id, shiftId }) {
   const a = num(amount);
   if (!a) return { error: "amount" };
   const why = String(reason || "").trim().slice(0, 120);
   if (dir === "out" && !why) return { error: "reason" };
-  const entry = { id: id || genId(), kind: "move", date: key, dir: dir === "in" ? "in" : "out", amount: a, reason: why, by: by || "", at: now || new Date().toISOString() };
+  const entry = { id: id || genId(), kind: "move", date: key, dir: dir === "in" ? "in" : "out", amount: a, reason: why, by: by || "", at: now || new Date().toISOString(), ...(shiftId ? { shiftId } : {}) };
   return { sessions: [...(sessions || []), entry].slice(-800), entry };
 }
 
@@ -137,7 +138,7 @@ export function saveCashMove() {
   const amountEl = document.getElementById("cashMoveAmount");
   const reasonEl = document.getElementById("cashMoveReason");
   if (!dirEl || !amountEl) return;
-  const res = addCashMove(state.cashSessions, { key: dayKey(), dir: dirEl.value, amount: amountEl.value, reason: reasonEl ? reasonEl.value : "", by: getActorName() });
+  const res = addCashMove(state.cashSessions, { key: dayKey(), dir: dirEl.value, amount: amountEl.value, reason: reasonEl ? reasonEl.value : "", by: getActorName(), shiftId: currentShiftId() });
   if (res.error) {
     showToast(moveText()[res.error], "error");
     return;

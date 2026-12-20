@@ -7,6 +7,7 @@ import { latestRate, usdEquivalentText } from './27-currency.js';
 import { autoPrintIfEnabled } from './38-receipt.js';
 import { creditCheckPassed } from './37-credit-control.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
+import { currentShiftId } from './63-shifts.js';
 import { clearCashInputs, computeCashReceipt, readCashInputs, renderCashPanel, updateCashPreview } from './29-mixed-payment.js';
 import { attemptSendToFiscalProvider } from './04-fiscal.js';
 import { adjustQty, findProductByCaseScan, findProductByScan, getDisplayName, parseScaleBarcode, updateOutOfStockTracking } from './05-products.js';
@@ -803,6 +804,7 @@ function completeSaleImpl() {
       profit,
       paymentType: state.selectedPaymentType,
       ...currentStaffInfo(),
+      ...(currentShiftId() ? { shiftId: currentShiftId() } : {}),
       customerId,
       customerName,
       loyaltyUsed,
