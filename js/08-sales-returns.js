@@ -9,6 +9,7 @@ import { cashByCurrency, formatCashTotals } from './29-mixed-payment.js';
 import { latestRate, sanitizeRate } from './27-currency.js';
 import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening, cashMovesFor, netCashMoves } from './34-cash-opening.js';
 import { renderWasteReport } from './35-waste.js';
+import { renderShifts } from './63-shifts.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
 import { ensureArchiveLoaded, salesWithArchive, findSaleAnywhere, restoreSaleForEdit, deleteArchivedSale } from './55-sales-archive.js';
@@ -256,6 +257,7 @@ export function renderZReport() {
   const expectedEl = document.getElementById("zReportExpected");
   const historyEl = document.getElementById("zReportHistoryList");
   if (!expectedEl) return;
+  renderShifts();
 
   expectedEl.textContent = formatTL(getExpectedCashToday());
   const usdRow = document.getElementById("zReportActualUsd");

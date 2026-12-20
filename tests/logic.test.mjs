@@ -54,10 +54,12 @@ import { getSupplierBalance } from "../js/09-suppliers.js";
 import { isInPeriod } from "../js/08-sales-returns.js";
 import { caseCostToUnitCost, casesToUnits, getCaseSize } from "../js/26-case-units.js";
 import { buildMovement, recordStockMovement, loadStockMovements, renderMovementRows } from "../js/25-stock-movements.js";
+import nodeFs from "node:fs";
 import { PLANS, normalizePlan, limitFor, checkLimit as planCheckLimit } from "../js/59-plans.js";
 import { parseNumber, parseCsvText, detectColumns, mapRows, splitExisting, templateRows } from "../js/60-import-mapper.js";
 import { setupSteps, setupProgress } from "../js/61-setup-checklist.js";
 import { daysLeft, expirySummary, parseDateCell } from "../js/62-expiry.js";
+import { openShift, openShiftFor, shiftExpected, closeShift, closedShifts } from "../js/63-shifts.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
 let passed = 0;
@@ -1954,9 +1956,8 @@ test("plan: checkLimit sınırda ve kısmi ekleme", () => {
   assert.equal(planCheckLimit("kurumsal", "products", 99999, 100).ok, true);
 });
 
-test("plan: rules'ta plan alanı sahip/patron için korumalı", async () => {
-  const fs = await import("fs");
-  const rules = fs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+test("plan: rules'ta plan alanı sahip/patron için korumalı", () => {
+  const rules = nodeFs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
   assert.ok(/hasAny\(\['chainOwnerUid', 'accountDisabled', 'disabledAt', 'plan'\]\)/.test(rules), "touchesProtected plan içermiyor");
   assert.ok(rules.includes("!('plan' in request.resource.data)"), "create plan'sız olmalı");
   assert.ok(rules.includes("hasAny(['plan'])"), "patron plan değiştirememeli");
@@ -1964,9 +1965,8 @@ test("plan: rules'ta plan alanı sahip/patron için korumalı", async () => {
   assert.ok(!m.includes("'plan'"), "çalışan plan yazamamalı");
 });
 
-test("plan: cloudPayload plan yazmıyor", async () => {
-  const fs = await import("fs");
-  const src = fs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
+test("plan: cloudPayload plan yazmıyor", () => {
+  const src = nodeFs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
   const fn = src.match(/export function cloudPayload\(\) \{[\s\S]*?\n\}/)[0];
   assert.ok(!/\bplan\b/.test(fn), "cloudPayload plan içermemeli");
 });
@@ -2090,6 +2090,65 @@ test("SKT: aktarımda SKT sütunu okunur, şablonda var", () => {
   assert.equal(r.items[0].expiryDate, "2027-01-15");
   assert.equal(r.items[1].expiryDate, null);
   assert.equal(mapRows(templateRows()).items[0].expiryDate, "2027-03-31");
+});
+
+
+test("manifest: Play/Lighthouse için ayrı any ve maskable ikonlar, dosyalar mevcut", () => {
+  const m = JSON.parse(nodeFs.readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+  const purposes = m.icons.map((i) => i.purpose);
+  assert.ok(purposes.includes("any") && purposes.includes("maskable"), "any ve maskable gerekli");
+  assert.ok(!purposes.some((p) => p.includes(" ")), "any maskable birleşik purpose kullanma");
+  [192, 512].forEach((sz) => {
+    ["any", "maskable"].forEach((pu) => assert.ok(m.icons.some((i) => i.sizes === `${sz}x${sz}` && i.purpose === pu), `${sz} ${pu} yok`));
+  });
+  m.icons.forEach((i) => assert.ok(nodeFs.existsSync(new URL("../" + i.src, import.meta.url)), `ikon dosyası yok: ${i.src}`));
+  assert.ok(m.id && m.start_url && m.scope && m.display === "standalone");
+});
+
+
+test("vardiya: aç, aynı kasiyer ikinci kez açamaz, geçersiz tutar reddedilir", () => {
+  const a = openShift([], { staffId: "k1", staffName: "Ali", openingCash: "100,50", now: "2026-12-20T08:00:00.000Z", id: "s1" });
+  assert.equal(a.entry.openingCash, 100.5);
+  assert.equal(openShift(a.sessions, { staffId: "k1", staffName: "Ali", openingCash: 10 }).error, "open");
+  assert.ok(openShift(a.sessions, { staffId: "k2", staffName: "Veli", openingCash: 0 }).entry);
+  assert.equal(openShift([], { staffId: "k1", openingCash: "" }).error, "amount");
+  assert.equal(openShift([], { staffId: "k1", openingCash: -5 }).error, "amount");
+});
+
+test("vardiya: beklenen nakit yalnız o kasiyerin nakit satışı + pencere içi kasa hareketi", () => {
+  const sh = { id: "s1", kind: "shift", staffId: "k1", staffName: "Ali", openingCash: 100, openedAt: "2026-12-20T08:00:00.000Z" };
+  const sales = [
+    { staffId: "k1", paymentType: "nakit", total: 50, timestamp: "2026-12-20T09:00:00.000Z" },
+    { staffId: "k1", paymentType: "kart", total: 999, timestamp: "2026-12-20T09:05:00.000Z" },
+    { staffId: "k2", paymentType: "nakit", total: 70, timestamp: "2026-12-20T09:10:00.000Z" },
+    { staffId: "k1", paymentType: "nakit", total: 25.5, timestamp: "2026-12-20T10:00:00.000Z" },
+    { staffId: "k1", paymentType: "nakit", total: 11, timestamp: "2026-12-20T07:59:00.000Z" }
+  ];
+  const sessions = [sh,
+    { kind: "move", dir: "out", amount: 20, at: "2026-12-20T09:30:00.000Z" },
+    { kind: "move", dir: "in", amount: 5, at: "2026-12-20T09:31:00.000Z" },
+    { kind: "move", dir: "out", amount: 300, at: "2026-12-19T09:30:00.000Z" }];
+  assert.equal(shiftExpected(sh, sales, sessions, "2026-12-20T12:00:00.000Z"), 160.5);
+  assert.equal(shiftExpected(sh, sales, sessions, "2026-12-20T09:20:00.000Z"), 150);
+});
+
+test("vardiya: kapatınca beklenen, sayılan ve fark yazılır; iki kez kapatılamaz", () => {
+  const sh = { id: "s1", kind: "shift", staffId: "k1", staffName: "Ali", openingCash: 100, openedAt: "2026-12-20T08:00:00.000Z" };
+  const sales = [{ staffId: "k1", paymentType: "nakit", total: 50, timestamp: "2026-12-20T09:00:00.000Z" }];
+  const r = closeShift([sh], "s1", { counted: "145", sales, now: "2026-12-20T17:00:00.000Z" });
+  assert.equal(r.entry.expected, 150);
+  assert.equal(r.entry.difference, -5);
+  assert.equal(openShiftFor(r.sessions, "k1"), null);
+  assert.equal(closeShift(r.sessions, "s1", { counted: 1, sales }).error, "missing");
+  assert.equal(closeShift([sh], "s1", { counted: "abc", sales }).error, "amount");
+  assert.equal(closedShifts(r.sessions).length, 1);
+});
+
+test("vardiya: günlük açılış kaydı vardiya kaydıyla karışmaz", () => {
+  const sh = { id: "s1", kind: "shift", staffId: "k1", date: "2026-12-20", openingCash: 5, openedAt: "2026-12-20T08:00:00.000Z" };
+  assert.equal(getOpeningFor([sh], "2026-12-20"), null);
+  const u = upsertOpening([sh], { key: "2026-12-20", local: 100, usd: 0, rate: 0, by: "x" });
+  assert.equal(u.sessions.filter((s) => s.kind === "shift").length, 1);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

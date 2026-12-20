@@ -27,7 +27,7 @@ function num(v) {
 
 /** Saf: o günün açılış kaydı (yoksa null). */
 export function getOpeningFor(sessions, key) {
-  return (sessions || []).find((s) => s.date === key && s.kind !== "move") || null;
+  return (sessions || []).find((s) => s.date === key && s.kind !== "move" && s.kind !== "shift") || null;
 }
 
 /** Saf: açılışın işletme birimindeki toplam değeri (dolar kayıttaki kurla çevrilir). */
@@ -48,7 +48,7 @@ export function upsertOpening(sessions, { key, local, usd, rate, by, now, id }) 
   const r = sanitizeRate(rate);
   if (u > 0 && !r) return { error: "rate" };
   const entry = { id: id || genId(), date: key, local: l, usd: u, rate: u > 0 ? r : 0, by: by || "", updatedAt: now || new Date().toISOString() };
-  const rest = (sessions || []).filter((s) => !(s.date === key && s.kind !== "move"));
+  const rest = (sessions || []).filter((s) => !(s.date === key && s.kind !== "move" && s.kind !== "shift"));
   return { sessions: [...rest, entry].slice(-800), entry };
 }
 
