@@ -686,7 +686,31 @@ export function checkGiftCardBalance() {
     infoEl.style.display = "block";
   }
 
-function completeSaleImpl() {
+function fiscalOkIfResultOk(result) {
+    if (!result) return true; // fiscal etkin değilse atlandı, engel değil
+    return result.ok === true;
+  }
+
+async function cancelRewardReservation({ businessId, rewardCode, customerId, reservationId }) {
+    if (!state.loyaltyWorkerUrl || !rewardCode || !customerId || !reservationId) return;
+    try {
+      const res = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/cancel-reservation`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`, "X-Idempotency-Key": `${businessId}_cancel_${rewardCode}_${reservationId}` },
+        body: JSON.stringify({ businessId, rewardCode, customerId, reservationId })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        console.log("Reward reservation cancelled", { rewardCode, reservationId });
+      } else {
+        console.warn("Reward reservation cancel returned not-ok", data);
+      }
+    } catch (e) {
+      console.error("Reward reservation cancel failed:", e);
+    }
+  }
+
+async function completeSaleImpl() {
     if (!state.cart.length) {
       showToast(state.t("alertEmptyCart"), "error");
       return;
@@ -852,41 +876,6 @@ function completeSaleImpl() {
         newSale.loyaltyRewardGranted = awardStamp(pickedCustomer);
         if (newSale.loyaltyRewardGranted) showToast(state.t("loyaltyRewardEarned"), "success");
       }
-      // Ödül kodu varsa backend ile doğrula ve kullan (idempotent)
-      if (rewardCode && state.loyaltyWorkerUrl) {
-        try {
-          const validateRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/validate-reward`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`, "X-Idempotency-Key": `${state.businessId}_validate_${rewardCode}_${saleId}` },
-            body: JSON.stringify({ businessId: state.businessId, rewardCode, customerId: pickedCustomer.id })
-          });
-          const validateData = await validateRes.json();
-          if (!validateData.ok || !validateData.valid) {
-            showToast(validateData.error || state.t("loyaltyRewardCodeInvalid"), "error");
-            state.sales.pop(); // satışı geri al
-            return;
-          }
-          // Kodu kullan (redeem) - stamp kartı sıfırlanır
-          const redeemRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/redeem-reward`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`, "X-Idempotency-Key": `${state.businessId}_redeem_${rewardCode}_${saleId}` },
-            body: JSON.stringify({ businessId: state.businessId, rewardCode, saleId, customerId: pickedCustomer.id })
-          });
-          const redeemData = await redeemRes.json();
-          if (!redeemData.ok) {
-            showToast(redeemData.error || state.t("loyaltyRewardCodeError"), "error");
-            state.sales.pop(); // satışı geri al
-            return;
-          }
-          newSale.loyaltyRewardRedeemed = true;
-          newSale.loyaltyRewardRedeemedAt = redeemData.redeemedAt;
-        } catch (e) {
-          console.error("Reward code validation/redeem failed:", e);
-          showToast(state.t("loyaltyRewardCodeError"), "error");
-          state.sales.pop();
-          return;
-        }
-      }
       publishCard(pickedCustomer);
     }
     // Müşteri kasada seçilmediyse: fişe/ekrana 6 haneli damga kodu (müşteri katalogdaki karttan girer).
@@ -895,7 +884,68 @@ function completeSaleImpl() {
     }
     showLastSaleCode(newSale.loyaltyCode || "");
     if (giftCardCode) redeemGiftCard(giftCardCode, total);
-    attemptSendToFiscalProvider(newSale);
+
+    // Reward kodu varsa: satış belge olarak Firestore'a yazılmalı (worker
+    // redeem-reward sale'i tekil Firestore belgesinde arıyor), sonra mali kayıt
+    // gönderilir ve kayıt onaylandığında ödül onaylanır (redeem). Mali kayıt
+    // başarısızsa veya iptal edildiyse rezerve edilen ödül serbest bırakılır.
+    let fiscalOk = false;
+    let rewardReservationId = null;
+    const rewardEl = document.getElementById("loyaltyRewardCodeStatus");
+    const isRewardCodeValidated = rewardEl && rewardEl.dataset.validated === "true";
+
+    try {
+      // 1. Satış belge olarak yaz (tekil satış belgesi — worker bunu arar).
+      if (state.docRef && state.db) {
+        await state.db.collection("isletmeler").doc(state.businessId).collection("sales").doc(saleId).set({
+          ...newSale,
+          loyaltyRewardUsed: false,
+          loyaltyRewardRedeemedAt: null
+        }, { merge: true });
+      }
+
+      // 2. Ödül kodu doğrulanmışsa reservationId'yi yakala.
+      if (isRewardCodeValidated && rewardEl) {
+        rewardReservationId = rewardEl.dataset.reservationId || null;
+      }
+
+      // 3. Mali kayıt gönder — başarılı olursa ödülü onayla (redeem), başarısızsa rezerve'i serbest bırak.
+      const fiscalResult = await attemptSendToFiscalProvider(newSale);
+      fiscalOk = fiscalOkIfResultOk(fiscalResult);
+
+      if (fiscalOk && rewardCode && state.loyaltyWorkerUrl) {
+        const redeemRes = await fetch(`${state.loyaltyWorkerUrl}/api/loyalty/redeem-reward`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.auth?.currentUser?.accessToken || ""}`, "X-Idempotency-Key": `${state.businessId}_redeem_${rewardCode}_${saleId}` },
+          body: JSON.stringify({ businessId: state.businessId, rewardCode, saleId, customerId, reservationId: rewardReservationId })
+        });
+        const redeemData = await redeemRes.json();
+        if (!redeemData.ok) {
+          console.error("Reward redeem failed:", redeemData.error);
+          showToast(redeemData.error || state.t("loyaltyRewardCodeError"), "error");
+          // Satış zaten kaydedildi; ödül geri verilir (rezerve serbest bırakılır).
+          await cancelRewardReservation({ businessId: state.businessId, rewardCode, customerId, reservationId: rewardReservationId });
+        } else {
+          newSale.loyaltyRewardRedeemed = true;
+          newSale.loyaltyRewardRedeemedAt = redeemData.redeemedAt;
+        }
+      } else if (rewardCode && rewardReservationId && !fiscalOk) {
+        // Mali kayıt başarısız → rezerve'i serbest bırak (müşteri ödülü geri kazanır).
+        await cancelRewardReservation({ businessId: state.businessId, rewardCode, customerId, reservationId: rewardReservationId });
+        if (!fiscalResult || fiscalResult.skipped) {
+          // Fiscal etkin değilse hata gösterme — satış normal tamamlandı.
+        } else {
+          showToast(state.t("loyaltyRewardCodeReservationReleased"), "warning");
+        }
+      }
+    } catch (e) {
+      console.error("Reward/fiscal flow error:", e);
+      if (rewardCode && rewardReservationId) {
+        await cancelRewardReservation({ businessId: state.businessId, rewardCode, customerId, reservationId: rewardReservationId });
+      }
+      showToast(state.t("loyaltyRewardCodeError"), "error");
+    }
+
     logAudit("Satış tamamlandı", `${formatTL(total)} (${saleItems.length} ürün)`);
 
     state.cart = [];

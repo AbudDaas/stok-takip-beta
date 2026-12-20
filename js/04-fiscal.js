@@ -89,10 +89,10 @@ export function renderFiscalSettings() {
   }
 
 export async function attemptSendToFiscalProvider(sale) {
-    if (!state.fiscalEnabled || !state.fiscalEndpoint) return;
-    if (!isChainConfigured() || !state.currentUser) return;
+    if (!state.fiscalEnabled || !state.fiscalEndpoint) return { ok: true, skipped: true };
+    if (!isChainConfigured() || !state.currentUser) return { ok: true, skipped: true };
     await ensureFiscalKey();
-    if (!state.fiscalApiKey) return;
+    if (!state.fiscalApiKey) return { ok: true, skipped: true };
 
     const invoicePayload = {
       vkn: state.fiscalVkn,
@@ -110,26 +110,25 @@ export async function attemptSendToFiscalProvider(sale) {
       odemeTuru: sale.paymentType
     };
 
-    state.currentUser
-      .getIdToken()
-      .then((idToken) =>
-        fetch(`${chainConfig.workerUrl}/relay-fiscal-invoice`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken, fiscalEndpoint: state.fiscalEndpoint, fiscalApiKey: state.fiscalApiKey, invoicePayload })
-        })
-      )
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) {
-          logAudit("Mali kayıt gönderildi", `Satış #${sale.id}`);
-        } else {
-          console.error("Mali kayıt gönderimi başarısız:", data);
-          logAudit("Mali kayıt gönderimi BAŞARISIZ", `Satış #${sale.id} — ${data.error || "entegratör " + data.providerStatus + " döndürdü"}`);
-        }
-      })
-      .catch((e) => {
-        console.error("Mali kayıt gönderim hatası:", e);
-        logAudit("Mali kayıt gönderimi BAŞARISIZ", `Satış #${sale.id} (bağlantı hatası)`);
+    try {
+      const idToken = await state.currentUser.getIdToken();
+      const r = await fetch(`${chainConfig.workerUrl}/relay-fiscal-invoice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken, fiscalEndpoint: state.fiscalEndpoint, fiscalApiKey: state.fiscalApiKey, invoicePayload })
       });
+      const data = await r.json();
+      if (data.success) {
+        logAudit("Mali kayıt gönderildi", `Satış #${sale.id}`);
+        return { ok: true };
+      } else {
+        console.error("Mali kayıt gönderimi başarısız:", data);
+        logAudit("Mali kayıt gönderimi BAŞARISIZ", `Satış #${sale.id} — ${data.error || "entegratör " + data.providerStatus + " döndürdü"}`);
+        return { ok: false, error: data.error };
+      }
+    } catch (e) {
+      console.error("Mali kayıt gönderim hatası:", e);
+      logAudit("Mali kayıt gönderimi BAŞARISIZ", `Satış #${sale.id} (bağlantı hatası)`);
+      return { ok: false, error: e.message || String(e) };
+    }
   }

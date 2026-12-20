@@ -275,6 +275,7 @@ document.getElementById("loyaltyRewardCodeValidateBtn").addEventListener("click"
     if (data.ok && data.valid) {
       statusEl.textContent = state.t("loyaltyRewardCodeValid").replace("{rewardText}", data.rewardText || "");
       statusEl.dataset.validated = "true";
+      statusEl.dataset.reservationId = data.reservationId || "";
       showToast(state.t("loyaltyRewardCodeValid").replace("{rewardText}", data.rewardText || ""), "success");
     } else {
       statusEl.textContent = data.error || state.t("loyaltyRewardCodeInvalid");
