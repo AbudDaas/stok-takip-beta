@@ -49,6 +49,7 @@ export function openShift(sessions, { staffId, staffName, openingCash, now, id, 
   if (planned) {
     entry.plannedName = planned.name;
     entry.plannedStart = planned.plannedStart;
+    if (planned.plannedEnd) entry.plannedEnd = planned.plannedEnd;
     entry.lateMin = planned.lateMin || 0;
   }
   return { sessions: [...(sessions || []), entry].slice(-800), entry };
@@ -205,7 +206,7 @@ const TXT = {
 };
 const T = () => TXT[document.documentElement.lang || "tr"] || TXT.tr;
 
-function canManage() {
+export function canManage() {
   const me = currentStaffInfo();
   return me.staffId === OWNER_ID || hasPermission(state.currentStaff, "shifts");
 }
@@ -306,7 +307,7 @@ function bindShiftEvents(el, me, t) {
     openBtn.addEventListener("click", () => {
       const now = new Date();
       const plan = plannedShiftNow(state.shiftPlan, me.staffId, now);
-      const planned = plan ? { name: plan.template.name, plannedStart: plan.plannedStart.toISOString(), lateMin: lateMinutes(plan.plannedStart, now) } : null;
+      const planned = plan ? { name: plan.template.name, plannedStart: plan.plannedStart.toISOString(), plannedEnd: plan.plannedEnd.toISOString(), lateMin: lateMinutes(plan.plannedStart, now) } : null;
       const res = openShift(state.cashSessions, { staffId: me.staffId, staffName: me.staffName, openingCash: document.getElementById("shiftOpeningInput").value, planned });
       if (res.error) return showToast(res.error === "open" ? t.already : t.amount, "error");
       state.cashSessions = res.sessions;

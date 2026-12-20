@@ -11,6 +11,7 @@ import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening, cashMovesF
 import { renderWasteReport } from './35-waste.js';
 import { renderShifts, renderShiftPlan, currentShiftId } from './63-shifts.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
+import { renderShiftTasks, renderShiftReport } from './66-shift-extras.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
 import { ensureArchiveLoaded, salesWithArchive, findSaleAnywhere, restoreSaleForEdit, deleteArchivedSale } from './55-sales-archive.js';
@@ -262,6 +263,8 @@ export function renderZReport() {
   if (!expectedEl) return;
   renderShifts();
   renderShiftPlan();
+  renderShiftTasks();
+  renderShiftReport();
 
   expectedEl.textContent = formatTL(getExpectedCashToday());
   const usdRow = document.getElementById("zReportActualUsd");

@@ -61,6 +61,8 @@ import { setupSteps, setupProgress } from "../js/61-setup-checklist.js";
 import { daysLeft, expirySummary, parseDateCell } from "../js/62-expiry.js";
 import { openShift, openShiftFor, shiftExpected, closeShift, closedShifts, buildShiftReport, resolveShiftReview, openReviews, belongsToShift, shiftCashRefunds } from "../js/63-shifts.js";
 import { addTemplate, removeTemplate, assign, unassign, findConflicts, plannedShiftNow, lateMinutes, buildHandoverAuto, createHandover, latestPendingHandover, ackHandover, resolveHandoverIssue, openIssues, toMinutes } from "../js/64-shift-plan.js";
+import { addTask, completeTask, cancelTask, isOverdue, openTasks, doneTasks, shiftAlerts, summarizeShifts } from "../js/65-shift-tasks.js";
+import { trimLog } from "../js/64-shift-plan.js";
 import { PERMISSION_KEYS, hasPermission } from "../js/47-staff-permissions.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
@@ -2287,6 +2289,100 @@ test("vardiya: 'shifts' yetkisi müdürde açık, kasiyerde kapalı; rules ve ba
   assert.ok(/staffPerm\('shifts'\) \? \['shiftPlan'\]/.test(rules), "shiftPlan yalnız yetkili çalışana");
   const core = nodeFs.readFileSync(new URL("../js/01-firebase-core.js", import.meta.url), "utf8");
   assert.ok(core.includes("shiftPlan: state.shiftPlan, shiftLog: state.shiftLog"), "cloudPayload alanları");
+});
+
+
+test("görev: ekleme doğrulaması, öncelik varsayılanı ve tamamlama", () => {
+  assert.equal(addTask([], { title: " ", staffId: "k1" }).error, "title");
+  assert.equal(addTask([], { title: "Raf", staffId: "" }).error, "staff");
+  assert.equal(addTask([], { title: "Raf", staffId: "k1", due: "yarın" }).error, "due");
+  const a = addTask([], { title: " Raf düzenle ", staffId: "k1", staffName: "Ali", priority: "acil", due: "2026-12-25", by: "Sahip", id: "t1" });
+  assert.equal(a.entry.title, "Raf düzenle");
+  assert.equal(a.entry.priority, "normal");
+  const done = completeTask(a.log, "t1", { by: "Ali", now: "2026-12-21T10:00:00.000Z" });
+  assert.equal(done.log[0].status, "done");
+  assert.equal(done.log[0].doneBy, "Ali");
+  assert.equal(completeTask(done.log, "t1", { by: "x" }).error, "missing");
+  assert.equal(doneTasks(done.log).length, 1);
+  const c = cancelTask(a.log, "t1", { by: "Sahip" });
+  assert.equal(c.log[0].status, "cancelled");
+  assert.equal(openTasks(c.log).length, 0);
+});
+
+test("görev: gecikme son tarihten sonra; sıralama gecikenler, öncelik, tarih", () => {
+  const now = new Date(2026, 11, 20, 12, 0);
+  let log = [];
+  log = addTask(log, { title: "normal", staffId: "k1", priority: "normal", due: "2026-12-30", id: "a" }).log;
+  log = addTask(log, { title: "yüksek", staffId: "k1", priority: "high", due: "2026-12-31", id: "b" }).log;
+  log = addTask(log, { title: "geçmiş", staffId: "k1", priority: "low", due: "2026-12-19", id: "c" }).log;
+  log = addTask(log, { title: "bugün", staffId: "k2", priority: "low", due: "2026-12-20", id: "d" }).log;
+  assert.equal(isOverdue(log[2], now), true);
+  assert.equal(isOverdue(log[3], now), false); // son tarih bugünse henüz gecikmedi
+  assert.deepEqual(openTasks(log, { now }).map((x) => x.id), ["c", "b", "a", "d"]);
+  assert.deepEqual(openTasks(log, { staffId: "k2", now }).map((x) => x.id), ["d"]);
+});
+
+test("görev: kayıt kırpılırken açık görev ve açık sorun asla atılmaz", () => {
+  let log = [{ id: "g1", type: "task", status: "open", title: "eski açık" }, { id: "h1", type: "handover", ack: null }, { id: "h2", type: "handover", ack: { byId: "x" }, issue: { status: "open" } }];
+  for (let i = 0; i < 10; i++) log.push({ id: "d" + i, type: "task", status: "done" });
+  const out = trimLog(log, 5);
+  assert.equal(out.length, 5);
+  assert.ok(out.some((e) => e.id === "g1") && out.some((e) => e.id === "h1") && out.some((e) => e.id === "h2"));
+  const allOpen = Array.from({ length: 8 }, (_, i) => ({ id: "o" + i, type: "task", status: "open" }));
+  assert.equal(trimLog(allOpen, 3).length, 8);
+});
+
+test("uyarı: yaklaşan, açılmayan ve kapatılmayan vardiya; yönetici başkalarını görür", () => {
+  let plan = { templates: [{ id: "s", name: "Sabah", start: "08:00", end: "16:00", days: [0, 1, 2, 3, 4, 5, 6] }], assignments: [{ id: "a1", staffId: "k1", staffName: "Ali", templateId: "s" }, { id: "a2", staffId: "k2", staffName: "Veli", templateId: "s" }] };
+  const at = (h, m) => new Date(2026, 11, 21, h, m);
+  const keys = (x) => x.map((a) => a.key).sort();
+  assert.deepEqual(keys(shiftAlerts({ plan, sessions: [], log: [], now: at(7, 40), me: "k1", manage: false })), ["upcoming"]);
+  assert.deepEqual(keys(shiftAlerts({ plan, sessions: [], log: [], now: at(7, 0), me: "k1", manage: false })), []);
+  assert.deepEqual(keys(shiftAlerts({ plan, sessions: [], log: [], now: at(8, 20), me: "k1", manage: false })), ["notOpened"]);
+  const mgr = shiftAlerts({ plan, sessions: [], log: [], now: at(8, 20), me: "owner", manage: true });
+  assert.deepEqual(keys(mgr), ["staffNotOpened", "staffNotOpened"]);
+  const opened = [{ kind: "shift", id: "x", staffId: "k1", openedAt: at(8, 5).toISOString(), plannedStart: at(8, 0).toISOString(), plannedEnd: at(16, 0).toISOString() }];
+  assert.deepEqual(keys(shiftAlerts({ plan, sessions: opened, log: [], now: at(12, 0), me: "k1", manage: false })), []);
+  assert.deepEqual(keys(shiftAlerts({ plan, sessions: opened, log: [], now: at(16, 45), me: "k1", manage: false })), ["notClosed"]);
+  assert.ok(shiftAlerts({ plan, sessions: opened, log: [], now: at(17, 30), me: "owner", manage: true }).some((a) => a.key === "staffNotClosed" && a.name === "Ali"));
+});
+
+test("uyarı: görevler, bekleyen devir teslim, inceleme ve sorunlar", () => {
+  const now = new Date(2026, 11, 20, 12, 0);
+  let log = addTask([], { title: "A", staffId: "k1", due: "2026-12-10", id: "t1" }).log;
+  log = [...log, { id: "h", type: "handover", fromStaffId: "k2", fromStaffName: "Veli", ack: null }, { id: "h2", type: "handover", fromStaffId: "k3", ack: { byId: "k1" }, issue: { status: "open" } }];
+  const sessions = [{ kind: "shift", id: "r", staffId: "k2", closedAt: "2026-12-19T20:00:00.000Z", openedAt: "2026-12-19T10:00:00.000Z", review: { status: "open" } }];
+  const mine = shiftAlerts({ plan: {}, sessions, log, now, me: "k1", manage: false });
+  assert.deepEqual(mine.map((a) => a.key).sort(), ["handoverPending", "tasksMine"]);
+  assert.equal(mine.find((a) => a.key === "tasksMine").level, "warn");
+  const mgr = shiftAlerts({ plan: {}, sessions, log, now, me: "owner", manage: true });
+  assert.deepEqual(mgr.map((a) => a.key).sort(), ["handoverPending", "issues", "reviews", "tasksOverdue"]);
+});
+
+test("vardiya raporu: çalışan bazında süre, geç kalma, satış ve fark toplanır; kendi raporuyla sınırlanır", () => {
+  const mk = (id, staffId, name, open, close, extra) => ({ kind: "shift", id, staffId, staffName: name, openedAt: open, closedAt: close, ...extra });
+  const sessions = [
+    mk("1", "k1", "Ali", "2026-12-20T08:20:00.000Z", "2026-12-20T16:00:00.000Z", { plannedStart: "2026-12-20T08:00:00.000Z", plannedEnd: "2026-12-20T16:00:00.000Z", lateMin: 20, report: { salesCount: 10, salesTotal: 500, returnsCount: 1 }, difference: -5 }),
+    mk("2", "k1", "Ali", "2026-12-21T08:00:00.000Z", "2026-12-21T12:00:00.000Z", { report: { salesCount: 4, salesTotal: 100.5, returnsCount: 0 }, difference: 0 }),
+    mk("3", "k2", "Veli", "2026-12-20T09:00:00.000Z", "2026-12-20T10:00:00.000Z", { report: { salesCount: 1, salesTotal: 20, returnsCount: 0 }, difference: 2.5 }),
+    { kind: "shift", id: "4", staffId: "k1", staffName: "Ali", openedAt: "2026-12-22T08:00:00.000Z" },
+    mk("5", "k1", "Ali", "2026-11-01T08:00:00.000Z", "2026-11-01T16:00:00.000Z", { report: { salesCount: 99, salesTotal: 9999, returnsCount: 0 } })
+  ];
+  const range = { fromMs: Date.parse("2026-12-01T00:00:00Z"), toMs: Date.parse("2026-12-31T00:00:00Z") };
+  const rows = summarizeShifts(sessions, range);
+  assert.equal(rows.length, 2);
+  const ali = rows[0];
+  assert.equal(ali.name, "Ali");
+  assert.equal(ali.shifts, 2);
+  assert.equal(ali.workedMin, 460 + 240);
+  assert.equal(ali.plannedMin, 480);
+  assert.equal(ali.lateCount, 1);
+  assert.equal(ali.lateMin, 20);
+  assert.equal(ali.salesCount, 14);
+  assert.equal(ali.salesTotal, 600.5);
+  assert.equal(ali.diffCount, 1);
+  assert.equal(ali.diffTotal, -5);
+  assert.deepEqual(summarizeShifts(sessions, { ...range, staffId: "k2" }).map((r) => r.name), ["Veli"]);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

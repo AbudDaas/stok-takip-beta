@@ -134,6 +134,18 @@ export function lateMinutes(plannedStart, actualStart) {
   return diff > 0 ? diff : 0;
 }
 
+// Biten kayıtları (onaylanmış devir teslim, tamamlanan/iptal görev) eskiden başlayarak atar; AÇIK görev ve açık sorun asla atılmaz
+export function trimLog(log, max = 300) {
+  const out = [...(log || [])];
+  const finished = (e) => (e.type === "task" ? e.status !== "open" : e.type === "handover" ? !!e.ack && !(e.issue && e.issue.status === "open") : true);
+  while (out.length > max) {
+    const i = out.findIndex(finished);
+    if (i === -1) break;
+    out.splice(i, 1);
+  }
+  return out;
+}
+
 // ---- Devir teslim ----
 
 // Mevcut verilerden bekleyen işleri otomatik çıkarır
@@ -161,7 +173,7 @@ export function createHandover(log, { shiftId, fromStaffId, fromStaffName, note,
     createdAt: now || new Date().toISOString(),
     ack: null
   };
-  return { log: [...(log || []), entry].slice(-300), entry };
+  return { log: trimLog([...(log || []), entry]), entry };
 }
 
 // Kendi bıraktığın devir teslimi kendin onaylayamazsın; en yeni onaylanmamış olan
