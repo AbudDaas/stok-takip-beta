@@ -6,7 +6,7 @@ import { BACKUP_KEYS } from './31-history-conversion.js';
 const ARRAY_KEYS = [
   "products", "sales", "customers", "payments", "dailyResetConfig", "breadLog", "priceChangeLog", "auditLog",
   "staffMembers", "suppliers", "supplierTransactions", "returns", "expenses", "giftCards", "zReports",
-  "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "shiftLog", "exchangeRates"
+  "incomingOrders", "orderTemplates", "cashSessions", "wasteLog", "shiftLog", "staffRoles", "exchangeRates"
 ];
 
 const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);

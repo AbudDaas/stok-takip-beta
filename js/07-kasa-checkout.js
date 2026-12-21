@@ -8,6 +8,7 @@ import { autoPrintIfEnabled } from './38-receipt.js';
 import { creditCheckPassed } from './37-credit-control.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
 import { currentShiftId } from './63-shifts.js';
+import { blockedFor } from './47-staff-permissions.js';
 import { clearCashInputs, computeCashReceipt, readCashInputs, renderCashPanel, updateCashPreview } from './29-mixed-payment.js';
 import { attemptSendToFiscalProvider } from './04-fiscal.js';
 import { adjustQty, findProductByCaseScan, findProductByScan, getDisplayName, parseScaleBarcode, updateOutOfStockTracking } from './05-products.js';
@@ -629,7 +630,7 @@ export function renderCart() {
 
     const subtotal = state.cart.reduce((sum, c) => sum + calcLineTotal(c), 0);
     const discountInput = document.getElementById("cartDiscount");
-    const discount = Math.min(Number(discountInput.value) || 0, subtotal);
+    const discount = Math.min(blockedFor(state.currentStaff).noDiscount ? 0 : Number(discountInput.value) || 0, subtotal);
     const total = Math.max(0, subtotal - discount);
 
     document.getElementById("cartSubtotal").textContent = formatTL(subtotal);
@@ -715,7 +716,7 @@ function completeSaleImpl() {
 
     const subtotal = state.cart.reduce((sum, c) => sum + calcLineTotal(c), 0);
     const discountInput = document.getElementById("cartDiscount");
-    let discount = Math.min(Number(discountInput.value) || 0, subtotal);
+    let discount = Math.min(blockedFor(state.currentStaff).noDiscount ? 0 : Number(discountInput.value) || 0, subtotal);
 
     // Sadakat puanı: indirim şimdi hesaplanır ama puan, satış GERÇEKTEN kaydedilince düşülür
     // (hediye kartı/limit/kur kontrolü satışı durdurursa puan kaybolmasın).

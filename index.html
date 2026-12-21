@@ -518,6 +518,7 @@
 
     <!-- SEKME: SATIŞLAR -->
     <section id="tab-sales" class="tab-panel">
+      <div id="myPanelCard" class="card" style="display:none;"></div>
       <div class="period-filter">
         <button class="period-btn active" data-period="today" data-i18n="periodToday">Bugün</button>
         <button class="period-btn" data-period="week" data-i18n="periodWeek">Bu Hafta</button>
@@ -1558,14 +1559,15 @@
         <div class="form-row two-col">
           <input id="staffPin" type="text" inputmode="numeric" maxlength="4" data-i18n-placeholder="staffPinPh" placeholder="4 haneli PIN" />
           <select id="staffRole">
-            <option value="cashier" data-i18n="staffRoleCashier">Kasiyer</option>
-            <option value="manager" data-i18n="staffRoleManager">Müdür</option>
+            <option value="cashier">Kasiyer</option>
+            <option value="manager">Müdür</option>
           </select>
         </div>
         <button id="staffAddBtn" class="btn btn-block">
           <i class="fa-solid fa-user-plus" aria-hidden="true"></i> <span data-i18n="staffAddBtn">Personel ekle</span>
         </button>
         <div id="staffList" class="list" style="margin-top:12px;"></div>
+        <div id="customRolesBox" style="margin-top:16px;"></div>
         <p id="staffEmptyState" class="empty-state" data-i18n="staffEmptyState">Henüz personel eklenmedi (herkes tam yetkiyle giriyor).</p>
       </div>
 

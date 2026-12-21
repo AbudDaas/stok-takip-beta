@@ -75,6 +75,34 @@ export function doneTasks(log, limit = 5) {
   return (log || []).filter((e) => e && e.type === "task" && e.status === "done").sort((a, b) => new Date(b.doneAt) - new Date(a.doneAt)).slice(0, limit);
 }
 
+// ---- Duyurular (yönetici yazar, herkes görür; shiftLog içinde type:"announcement") ----
+export function addAnnouncement(log, { text, by, until, now, id }) {
+  const t = String(text || "").trim().slice(0, 200);
+  if (!t) return { error: "text" };
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return { error: "until" };
+  const entry = { id: id || genId(), type: "announcement", text: t, by: by || "", until: until || "", createdAt: now || new Date().toISOString(), status: "active" };
+  return { log: trimLog([...(log || []), entry]), entry };
+}
+
+export function removeAnnouncement(log, id) {
+  let found = false;
+  const next = (log || []).map((e) => {
+    if (e.type !== "announcement" || e.id !== id || e.status !== "active") return e;
+    found = true;
+    return { ...e, status: "removed" };
+  });
+  return found ? { log: next } : { error: "missing" };
+}
+
+// Süresi geçmemiş ve silinmemiş duyurular, en yenisi önce
+export function activeAnnouncements(log, now = new Date(), limit = 3) {
+  const today = dayKey(now);
+  return (log || [])
+    .filter((e) => e && e.type === "announcement" && e.status === "active" && (!e.until || e.until >= today))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, limit);
+}
+
 // ---- Uyarılar (uygulama içi bildirim) ----
 const MIN = 60000;
 

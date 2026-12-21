@@ -6,8 +6,10 @@ import { reapplySimpleModeIfSet } from './18-settings-backup.js';
 import { switchTab } from './20-navigation.js';
 import { enterOwnerMode, leaveOwnerMode, OWNER_TABS } from './40-owner-console.js';
 import { blockedFor } from './47-staff-permissions.js';
+import { resolveRole, applyRoleToStaff, startTabFor } from './67-role-presets.js';
+import { roleText, roleOptionsHtml, selectedRoleOf, fillRoleSelect, renderCustomRoles, applyPermissionUI } from './68-role-ui.js';
 import { allowAdd } from './59-plans.js';
-import { createLoginFlow, disableStaffLogin } from './49-staff-accounts.js';
+import { createLoginFlow, disableStaffLogin, syncAccess } from './49-staff-accounts.js';
 import { clearPinFailures, hashPin, isHashedPin, lockRemainingMs, registerPinFailure, verifyPin } from './42-pin-security.js';
 
 export function applyAccountTypeUI() {
@@ -54,7 +56,7 @@ export function applyAccountTypeUI() {
   }
 
 export function getActorName() {
-    return state.currentStaff ? `${state.currentStaff.name} (${state.currentStaff.role === "manager" ? state.t("staffRoleManager") : state.t("staffRoleCashier")})` : (state.currentUser && state.currentUser.email) || "?";
+    return state.currentStaff ? `${state.currentStaff.name} (${roleText(state.currentStaff)})` : (state.currentUser && state.currentUser.email) || "?";
   }
 
 export function logAudit(action, details) {
@@ -126,6 +128,8 @@ export function renderStaffList() {
     const listEl = document.getElementById("staffList");
     const emptyEl = document.getElementById("staffEmptyState");
     if (!listEl) return;
+    fillRoleSelect();
+    renderCustomRoles();
 
     if (!state.staffMembers.length) {
       listEl.innerHTML = "";
@@ -136,12 +140,11 @@ export function renderStaffList() {
 
     listEl.innerHTML = state.staffMembers
       .map((s, i) => {
-        const roleLabel = s.role === "manager" ? state.t("staffRoleManager") : state.t("staffRoleCashier");
         return `
           <div class="staff-row">
             <div>
               <p class="staff-row-name">${escapeHtml(s.name)}</p>
-              <p class="staff-row-role">${roleLabel}</p>
+              <select class="staff-role-change" data-index="${i}" aria-label="${escapeHtml(roleText(s))}">${roleOptionsHtml(selectedRoleOf(s))}</select>
             </div>
             <span>
               ${s.authUid ? `<small class="staff-login-email">${escapeHtml(s.authEmail || "")}</small>` : `<button type="button" class="staff-login-btn" data-index="${i}">${escapeHtml(state.t("staffLoginCreateBtn"))}</button>`}
@@ -151,6 +154,21 @@ export function renderStaffList() {
       })
       .join("");
 
+    listEl.querySelectorAll(".staff-role-change").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const member = state.staffMembers[Number(sel.dataset.index)];
+        if (!member) return;
+        const r = applyRoleToStaff(state.staffMembers, member.id, sel.value, state.staffRoles);
+        if (!r.ok) return;
+        state.staffMembers = r.list;
+        save();
+        const updated = state.staffMembers.find((x) => x.id === member.id);
+        if (updated && updated.authUid) await syncAccess((state.originalDocRef || state.docRef).id, updated);
+        logAudit("Çalışan rolü değişti", `${member.name} → ${sel.value}`);
+        showToast(state.t("staffRoleSaved"), "success");
+        renderStaffList();
+      });
+    });
     listEl.querySelectorAll(".staff-remove-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const member = state.staffMembers[Number(btn.dataset.index)];
@@ -173,7 +191,8 @@ export function renderStaffList() {
 export async function addStaffMember() {
     const name = document.getElementById("staffName").value.trim();
     const pin = document.getElementById("staffPin").value.trim();
-    const role = document.getElementById("staffRole").value;
+    const roleId = document.getElementById("staffRole").value;
+    const resolved = resolveRole(roleId, state.staffRoles) || resolveRole("cashier");
 
     if (!name || !pin) {
       showToast(state.t("staffFieldsRequired"), "error");
@@ -186,7 +205,7 @@ export async function addStaffMember() {
 
     if (!allowAdd("staff", state.staffMembers.length)) return;
     const pinHash = await hashPin(pin);
-    state.staffMembers.push({ id: genId(), name, pinHash, role });
+    state.staffMembers.push({ id: genId(), name, pinHash, role: resolved.role, ...(Object.keys(resolved.perms).length ? { perms: resolved.perms } : {}), preset: resolved.preset });
     save();
     renderStaffList();
     document.getElementById("staffName").value = "";
@@ -283,7 +302,7 @@ export function showStaffPicker() {
     const listEl = document.getElementById("staffPickerList");
     listEl.innerHTML = state.staffMembers
       .map((s) => {
-        const roleLabel = s.role === "manager" ? state.t("staffRoleManager") : state.t("staffRoleCashier");
+        const roleLabel = roleText(s);
         return `
           <button class="staff-picker-btn" data-id="${s.id}">
             <span>${escapeHtml(s.name)}</span>
@@ -319,7 +338,7 @@ export function openStaffPinView(selection) {
     } else if (selection.type === "owner") {
       nameEl.textContent = state.t("staffOwnerSelectedLabel");
     } else {
-      const roleLabel = selection.staff.role === "manager" ? state.t("staffRoleManager") : state.t("staffRoleCashier");
+      const roleLabel = roleText(selection.staff);
       nameEl.textContent = `${selection.staff.name} (${roleLabel})`;
     }
 
@@ -431,6 +450,7 @@ export function applyRoleRestrictionsUI() {
     if (profitCard) profitCard.style.display = blocked.hideTotals ? "none" : "";
     if (breakdownCard) breakdownCard.style.display = blocked.hideTotals ? "none" : "";
     if (staffReportCard) staffReportCard.style.display = blocked.hideStaffReport ? "none" : "";
+    applyPermissionUI(blocked);
 
     if (!blocked.restricted) return; // sahip ya da kısıtsız müdür
 
@@ -441,8 +461,8 @@ export function applyRoleRestrictionsUI() {
     const adminBtn = document.getElementById("adminNavBtn");
     if (adminBtn && state.currentStaff && state.currentStaff.role !== "manager") adminBtn.style.display = "none";
 
-    // Kısıtlı çalışan her zaman Kasa'dan başlar.
-    switchTab("tab-kasa");
+    // Kısıtlı çalışan, görebildiği ilk sekmeden başlar (satış yapabiliyorsa Kasa; depo çalışanı için ürünler).
+    switchTab(startTabFor(blocked));
   }
 
 export function updateSwitchUserButtonVisibility() {

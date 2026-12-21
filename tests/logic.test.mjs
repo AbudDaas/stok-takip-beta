@@ -63,6 +63,8 @@ import { openShift, openShiftFor, shiftExpected, closeShift, closedShifts, build
 import { addTemplate, removeTemplate, assign, unassign, findConflicts, plannedShiftNow, lateMinutes, buildHandoverAuto, createHandover, latestPendingHandover, ackHandover, resolveHandoverIssue, openIssues, toMinutes } from "../js/64-shift-plan.js";
 import { addTask, completeTask, cancelTask, isOverdue, openTasks, doneTasks, shiftAlerts, summarizeShifts } from "../js/65-shift-tasks.js";
 import { trimLog } from "../js/64-shift-plan.js";
+import { PRESETS, resolveRole, applyRoleToStaff, addCustomRole, removeCustomRole, detachRole, roleLabelOf, startTabFor } from "../js/67-role-presets.js";
+import { addAnnouncement, removeAnnouncement, activeAnnouncements } from "../js/65-shift-tasks.js";
 import { PERMISSION_KEYS, hasPermission } from "../js/47-staff-permissions.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
@@ -1495,7 +1497,10 @@ test("Kurallar: save() her alanı çalışan kurallarında tanımlı (kasiyer ka
   assert.ok(m, "save() alan listesi bulunamadı");
   const keys = m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean);
   assert.ok(keys.length > 15);
-  keys.filter((k) => k !== "staffMembers").forEach((k) => assert.ok(rules.includes(`'${k}'`), `firestore.rules çalışan listesinde yok: ${k}`));
+  keys.filter((k) => k !== "staffMembers" && k !== "staffRoles").forEach((k) => assert.ok(rules.includes(`'${k}'`), `firestore.rules çalışan listesinde yok: ${k}`));
+  // sahip-yalnız alanlar çalışana KAPALI kalmalı
+  const sf = rules.match(/function staffFieldsOk\(\)[\s\S]*?\n    }/)[0];
+  assert.ok(!sf.includes("'staffRoles'") && !sf.includes("'staffMembers'"), "staffRoles/staffMembers çalışan listesinde olmamalı");
   ["ownerPin", "staffMembers", "accountDisabled", "chainOwnerUid"].forEach((k) => {
     const staffBlock = rules.slice(rules.indexOf("function staffFieldsOk"), rules.indexOf("function bizOwner"));
     assert.ok(!staffBlock.includes(`'${k}'`), `çalışan listesinde OLMAMALI: ${k}`);
@@ -2383,6 +2388,125 @@ test("vardiya raporu: çalışan bazında süre, geç kalma, satış ve fark top
   assert.equal(ali.diffCount, 1);
   assert.equal(ali.diffTotal, -5);
   assert.deepEqual(summarizeShifts(sessions, { ...range, staffId: "k2" }).map((r) => r.name), ["Veli"]);
+});
+
+
+test("roller: yeni yetkiler mevcut kasiyeri değiştirmez (varsayılan açık)", () => {
+  const c = blockedFor({ role: "cashier" });
+  assert.equal(c.noDiscount, false);
+  assert.equal(c.noRefund, false);
+  assert.equal(c.noCashbox, false);
+  assert.ok(!c.tabs.includes("tab-kasa") && !c.tabs.includes("tab-veresiye"));
+  const n = blockedFor(null);
+  assert.equal(n.noDiscount, false);
+  assert.equal(n.restricted, false);
+});
+
+test("roller: yeni kasiyer indirim ve iade yapamaz ama satış yapar", () => {
+  const r = resolveRole("newcashier", []);
+  assert.equal(r.role, "cashier");
+  assert.deepEqual(r.perms, { discount: false, refund: false });
+  const b = blockedFor({ role: r.role, perms: r.perms });
+  assert.equal(b.noDiscount, true);
+  assert.equal(b.noRefund, true);
+  assert.equal(b.noCashbox, false);
+  assert.ok(!b.tabs.includes("tab-kasa"));
+  assert.equal(b.hideTotals, true);
+  assert.equal(b.restricted, true);
+  assert.equal(startTabFor(b), "tab-kasa");
+});
+
+test("roller: depo çalışanı satış ve kasayı göremez, ürün/tarama/sipariş açık, ilk sekme ürünler", () => {
+  const r = resolveRole("warehouse", []);
+  const b = blockedFor({ role: r.role, perms: r.perms });
+  ["tab-kasa", "tab-veresiye", "tab-suppliers", "tab-expenses", "tab-settings"].forEach((t) => assert.ok(b.tabs.includes(t), t + " gizli olmalı"));
+  ["tab-products", "tab-scan", "tab-orders"].forEach((t) => assert.ok(!b.tabs.includes(t), t + " açık olmalı"));
+  assert.equal(b.noCashbox, true);
+  assert.equal(b.hideTotals, true);
+  assert.equal(startTabFor(b), "tab-products");
+  assert.equal(startTabFor({ tabs: ["tab-kasa", "tab-products"] }), "tab-sales");
+});
+
+test("roller: rol uygulanınca önceki özel yetkiler silinir, bilinmeyen rol/çalışan reddedilir", () => {
+  const list = [{ id: "a", name: "Ali", role: "cashier", perms: { products: true, discount: false } }];
+  const r = applyRoleToStaff(list, "a", "warehouse", []);
+  assert.equal(r.list[0].preset, "warehouse");
+  assert.equal(r.list[0].perms.sell, false);
+  const back = applyRoleToStaff(r.list, "a", "cashier", []);
+  assert.equal(back.list[0].perms, undefined);
+  assert.equal(back.list[0].preset, "cashier");
+  assert.equal(applyRoleToStaff(list, "a", "yok", []).error, "role");
+  assert.equal(applyRoleToStaff(list, "x", "cashier", []).error, "missing");
+  assert.equal(list[0].preset, undefined); // girdi değişmez
+});
+
+test("roller: özel rol ekleme doğrulaması, tekrar ve hazır rol adı engeli", () => {
+  assert.equal(addCustomRole([], { name: " ", base: "cashier" }).error, "name");
+  assert.equal(addCustomRole([], { name: "A", base: "boss" }).error, "base");
+  const a = addCustomRole([], { id: "c1", name: "Sadece satış", base: "cashier", perms: { sell: true, discount: false, products: false } });
+  assert.deepEqual(a.roles[0].perms, { discount: false }); // varsayılana eşit olanlar atılır
+  assert.equal(addCustomRole(a.roles, { name: "sadece SATIŞ", base: "cashier" }).error, "duplicate");
+  assert.equal(addCustomRole(a.roles, { name: "SADECE SATIŞ", base: "cashier" }).error, "duplicate");
+  assert.equal(addCustomRole([], { name: "Warehouse", base: "cashier" }).error, "duplicate");
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: "x" + i, name: "r" + i, base: "cashier", perms: {} }));
+  assert.equal(addCustomRole(many, { name: "yeni", base: "cashier" }).error, "limit");
+});
+
+test("roller: özel rol atanır, silinince çalışanın yetkisi kalır ama etiket gider", () => {
+  const roles = addCustomRole([], { id: "c1", name: "Stok bakan", base: "cashier", perms: { products: true } }).roles;
+  const list = applyRoleToStaff([{ id: "a", name: "Ali", role: "manager" }], "a", "c1", roles).list;
+  assert.equal(list[0].role, "cashier");
+  assert.equal(list[0].perms.products, true);
+  assert.deepEqual(roleLabelOf(list[0], roles), { name: "Stok bakan" });
+  const det = detachRole(list, "c1");
+  assert.equal(det[0].preset, undefined);
+  assert.equal(det[0].perms.products, true);
+  assert.deepEqual(roleLabelOf(det[0], []), { key: "staffRoleCashier" });
+  assert.equal(removeCustomRole(roles, "c1").roles.length, 0);
+  assert.equal(removeCustomRole(roles, "yok").error, "missing");
+  assert.deepEqual(roleLabelOf({ role: "manager" }, []), { key: "staffRoleManager" });
+  assert.deepEqual(roleLabelOf({ role: "cashier", preset: "newcashier" }, []), { key: "preset_newcashier" });
+  assert.ok(PRESETS.warehouse && PRESETS.newcashier);
+});
+
+test("roller: personel eklerken rol paketi (perms, preset) çalışana yazılır", () => {
+  const r = resolveRole("warehouse", []);
+  const out = addStaffToList([], { id: "1", name: "Veli", pinHash: "h", role: r.role, perms: r.perms, preset: r.preset });
+  assert.equal(out.list[0].preset, "warehouse");
+  assert.equal(out.list[0].perms.sell, false);
+  const plain = addStaffToList([], { id: "2", name: "Ayşe", pinHash: "h", role: "cashier" });
+  assert.equal(plain.list[0].perms, undefined);
+  assert.equal(plain.list[0].preset, undefined);
+});
+
+test("personel: Türkçe büyük/küçük harf farkıyla aynı ad iki kez eklenemez", () => {
+  const a = addStaffToList([], { id: "1", name: "Işık", pinHash: "h", role: "cashier" });
+  assert.equal(addStaffToList(a.list, { id: "2", name: "IŞIK", pinHash: "h", role: "cashier" }).error, "duplicate");
+  assert.equal(addStaffToList(a.list, { id: "3", name: "ışık", pinHash: "h", role: "cashier" }).error, "duplicate");
+  assert.equal(addStaffToList(a.list, { id: "4", name: "Ali", pinHash: "h", role: "cashier" }).ok, true);
+});
+
+test("duyuru: ekleme, süre, silme ve en yenisi önce", () => {
+  assert.equal(addAnnouncement([], { text: " " }).error, "text");
+  assert.equal(addAnnouncement([], { text: "x", until: "yarın" }).error, "until");
+  let log = addAnnouncement([], { text: "Eski", id: "a", now: "2026-12-01T10:00:00.000Z" }).log;
+  log = addAnnouncement(log, { text: "Yeni", id: "b", now: "2026-12-10T10:00:00.000Z" }).log;
+  log = addAnnouncement(log, { text: "Süresi doldu", until: "2026-12-15", id: "c", now: "2026-12-12T10:00:00.000Z" }).log;
+  const now = new Date(2026, 11, 20);
+  assert.deepEqual(activeAnnouncements(log, now).map((a) => a.id), ["b", "a"]);
+  assert.deepEqual(activeAnnouncements(log, new Date(2026, 11, 15)).map((a) => a.id), ["c", "b", "a"]);
+  const rm = removeAnnouncement(log, "b");
+  assert.deepEqual(activeAnnouncements(rm.log, now).map((a) => a.id), ["a"]);
+  assert.equal(removeAnnouncement(rm.log, "b").error, "missing");
+});
+
+test("roller: enforcement noktaları kodda var (indirim, iade, kasa)", () => {
+  const read = (f) => nodeFs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8");
+  assert.equal((read("07-kasa-checkout.js").match(/blockedFor\(state\.currentStaff\)\.noDiscount/g) || []).length, 2);
+  const s = read("08-sales-returns.js");
+  assert.ok(/openReturnModal[\s\S]{0,200}noRefund/.test(s) && /cancelSale[\s\S]{0,200}noRefund/.test(s), "iade/iptal koruması");
+  assert.ok(s.includes("const noRefund = blockedFor(state.currentStaff).noRefund"), "iade düğmeleri gizlenmeli");
+  assert.ok(read("03-staff-roles.js").includes("applyPermissionUI(blocked)"), "ekran yetkileri uygulanmalı");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

@@ -11,6 +11,7 @@ import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening, cashMovesF
 import { renderWasteReport } from './35-waste.js';
 import { renderShifts, renderShiftPlan, currentShiftId } from './63-shifts.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
+import { blockedFor } from './47-staff-permissions.js';
 import { renderShiftTasks, renderShiftReport } from './66-shift-extras.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
@@ -26,6 +27,7 @@ export function getReturnedQtyForItem(saleId, itemName) {
   }
 
 export async function openReturnModal(saleId) {
+    if (blockedFor(state.currentStaff).noRefund) return showToast(state.t("permDenied"), "error");
     // 35 günden eski satış arşivdeyse belgeye geri alınır (iade onu değiştirecek)
     const sale = await restoreSaleForEdit(saleId);
     if (!sale) return;
@@ -110,6 +112,7 @@ export function confirmReturn() {
   }
 
 export async function cancelSale(saleId) {
+    if (blockedFor(state.currentStaff).noRefund) return showToast(state.t("permDenied"), "error");
     const sale = await restoreSaleForEdit(saleId);
     if (!sale) return;
     if (!confirm(`${state.t("confirmCancelSale")}\n${formatTL(sale.total)} ${state.t("confirmCancelSaleDetail")}`)) {
@@ -151,6 +154,7 @@ export function isInPeriod(isoString, period) {
   }
 
 export function saleRowHtml(sale) {
+    const noRefund = blockedFor(state.currentStaff).noRefund;
     const d = new Date(sale.timestamp);
     const timeStr = d.toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const itemsSummary = sale.items
@@ -178,12 +182,12 @@ export function saleRowHtml(sale) {
         <div class="sale-row-bottom">
           ${paymentBadge}
           ${receiptButtonHtml(sale.id)}
-          <button class="sale-return-btn" data-id="${sale.id}">
+          ${noRefund ? "" : `<button class="sale-return-btn" data-id="${sale.id}">
             <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> ${state.t("returnBtn")}
           </button>
           <button class="sale-cancel-btn" data-id="${sale.id}">
             <i class="fa-solid fa-xmark" aria-hidden="true"></i> ${state.t("cancelSaleBtn")}
-          </button>
+          </button>`}
         </div>
       </div>`;
   }
