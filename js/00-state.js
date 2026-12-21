@@ -66,6 +66,7 @@ state.lastBulkPrice = null;
 state.wasteLog = [];
 state.shiftPlan = { templates: [], assignments: [] };
 state.shiftLog = [];
+state.staffRoles = []; // özel roller (yalnız sahip yazar; çalışan kurallarında YOK)
 state.profitRankMode = "top";
 state.orderTemplates = [];
 state.trendCategory = "auto";

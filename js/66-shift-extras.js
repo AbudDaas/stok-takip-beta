@@ -5,8 +5,9 @@ import { escapeHtml, formatMoney, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { currentStaffInfo, OWNER_ID } from './33-staff-sales-report.js';
 import { canManage } from './63-shifts.js';
-import { addTask, completeTask, cancelTask, openTasks, doneTasks, isOverdue, shiftAlerts, summarizeShifts } from './65-shift-tasks.js';
-import { normalizePlan } from './64-shift-plan.js';
+import { addTask, completeTask, cancelTask, openTasks, doneTasks, isOverdue, shiftAlerts, summarizeShifts, addAnnouncement, removeAnnouncement, activeAnnouncements } from './65-shift-tasks.js';
+import { normalizePlan, plannedShiftNow, latestPendingHandover } from './64-shift-plan.js';
+import { roleText } from './68-role-ui.js';
 
 const TXT = {
   tr: {
@@ -15,6 +16,8 @@ const TXT = {
     errTitle: "Görev adı yaz", errDue: "Tarih geçersiz", added: "Görev eklendi", completed: "Görev tamamlandı", recentDone: "Son tamamlananlar", owner: "İşletme sahibi",
     reportTitle: "📊 Vardiya raporu", today: "Bugün", d7: "Son 7 gün", d30: "Son 30 gün", noRows: "Bu dönemde kapanan vardiya yok", shifts: "vardiya", worked: "çalışılan", planned: "planlanan", late: "geç kalma", sales: "satış", returns: "iade", diff: "kasa farkı",
     h: "sa", m: "dk",
+    panelHello: "Merhaba", panelBranch: "İşletme", panelShift: "Bugünkü vardiyan", panelNoShift: "Bugün için planlı vardiyan yok", panelOpenShift: "Vardiyan açık", panelTasks: "Açık görevin", panelHandover: "Önceki vardiyadan devir teslim notu var",
+    annTitle: "📣 Duyurular", annPlaceholder: "Duyuru yaz (herkes görür)", annUntil: "Son gün (isteğe bağlı)", annAdd: "Duyuru ekle", annErr: "Duyuru metni yaz", annAdded: "Duyuru eklendi", annRemove: "Kaldır",
     upcoming: "Vardiyan {time}'de başlıyor", notOpened: "Planlı vardiyan {time}'de başladı, henüz açmadın", notClosed: "Vardiyanı kapatmayı unuttun", tasksMine: "{n} açık görevin var", handoverPending: "Önceki vardiyadan devir teslim notu var",
     staffNotOpened: "{name} vardiyasını açmadı ({time})", staffNotClosed: "{name} vardiyasını kapatmadı", reviews: "{n} kasa farkı inceleme bekliyor", issues: "{n} devir teslim sorunu bekliyor", tasksOverdue: "{n} görev gecikti"
   },
@@ -24,6 +27,8 @@ const TXT = {
     errTitle: "Enter a task name", errDue: "Invalid date", added: "Task added", completed: "Task completed", recentDone: "Recently completed", owner: "Business owner",
     reportTitle: "📊 Shift report", today: "Today", d7: "Last 7 days", d30: "Last 30 days", noRows: "No closed shifts in this period", shifts: "shifts", worked: "worked", planned: "planned", late: "late", sales: "sales", returns: "returns", diff: "cash diff",
     h: "h", m: "m",
+    panelHello: "Hello", panelBranch: "Business", panelShift: "Your shift today", panelNoShift: "No planned shift for you today", panelOpenShift: "Your shift is open", panelTasks: "Your open tasks", panelHandover: "There is a handover note from the previous shift",
+    annTitle: "📣 Announcements", annPlaceholder: "Write an announcement (everyone sees it)", annUntil: "Last day (optional)", annAdd: "Add announcement", annErr: "Enter the announcement text", annAdded: "Announcement added", annRemove: "Remove",
     upcoming: "Your shift starts at {time}", notOpened: "Your shift started at {time} and is not open yet", notClosed: "You forgot to close your shift", tasksMine: "You have {n} open tasks", handoverPending: "There is a handover note from the previous shift",
     staffNotOpened: "{name} has not opened their shift ({time})", staffNotClosed: "{name} has not closed their shift", reviews: "{n} cash differences await review", issues: "{n} handover problems pending", tasksOverdue: "{n} tasks overdue"
   },
@@ -33,6 +38,8 @@ const TXT = {
     errTitle: "اكتب اسم المهمة", errDue: "تاريخ غير صالح", added: "تمت إضافة المهمة", completed: "تم إنجاز المهمة", recentDone: "أُنجزت مؤخراً", owner: "صاحب العمل",
     reportTitle: "📊 تقرير الورديات", today: "اليوم", d7: "آخر 7 أيام", d30: "آخر 30 يوماً", noRows: "لا توجد ورديات مغلقة في هذه الفترة", shifts: "ورديات", worked: "ساعات العمل", planned: "المخطط", late: "تأخير", sales: "مبيعات", returns: "مرتجعات", diff: "فرق الصندوق",
     h: "س", m: "د",
+    panelHello: "مرحباً", panelBranch: "المنشأة", panelShift: "ورديتك اليوم", panelNoShift: "لا توجد وردية مخططة لك اليوم", panelOpenShift: "ورديتك مفتوحة", panelTasks: "مهامك المفتوحة", panelHandover: "هناك ملاحظة تسليم من الوردية السابقة",
+    annTitle: "📣 الإعلانات", annPlaceholder: "اكتب إعلاناً (يراه الجميع)", annUntil: "آخر يوم (اختياري)", annAdd: "إضافة إعلان", annErr: "اكتب نص الإعلان", annAdded: "تمت إضافة الإعلان", annRemove: "إزالة",
     upcoming: "تبدأ ورديتك الساعة {time}", notOpened: "بدأت ورديتك الساعة {time} ولم تفتحها بعد", notClosed: "نسيت إغلاق ورديتك", tasksMine: "لديك {n} مهام مفتوحة", handoverPending: "هناك ملاحظة تسليم من الوردية السابقة",
     staffNotOpened: "{name} لم يفتح ورديته ({time})", staffNotClosed: "{name} لم يغلق ورديته", reviews: "{n} فروقات صندوق بانتظار المراجعة", issues: "{n} مشاكل تسليم معلقة", tasksOverdue: "{n} مهام متأخرة"
   }
@@ -41,6 +48,7 @@ const T = () => TXT[document.documentElement.lang || "tr"] || TXT.tr;
 const dur = (min, t) => `${Math.floor(min / 60)}${t.h} ${min % 60}${t.m}`;
 
 export function renderShiftAlerts() {
+  renderMyPanel();
   const el = document.getElementById("shiftAlerts");
   if (!el) return;
   if (!state.currentUser) { el.style.display = "none"; return; }
@@ -95,7 +103,17 @@ export function renderShiftTasks() {
       <label class="card-subtitle">${t.due} <input type="date" id="taskDue" /></label>
       <button type="button" class="btn" id="taskAddBtn">${t.add}</button>`;
   }
+  if (manage) {
+    html += `<p class="card-subtitle" style="margin-top:12px;"><b>${t.annTitle}</b></p>`;
+    activeAnnouncements(state.shiftLog, now, 10).forEach((a) => {
+      html += `<p class="card-subtitle" style="margin:2px 0;">• ${escapeHtml(a.text)}${a.until ? ` (${a.until})` : ""} <button type="button" class="btn ann-del-btn" data-id="${escapeHtml(a.id)}">${t.annRemove}</button></p>`;
+    });
+    html += `<input type="text" id="annText" maxlength="200" placeholder="${t.annPlaceholder}" />
+      <label class="card-subtitle">${t.annUntil} <input type="date" id="annUntil" /></label>
+      <button type="button" class="btn" id="annAddBtn">${t.annAdd}</button>`;
+  }
   el.innerHTML = html;
+  bindAnnouncements(el, t, me, manage);
 
   const commit = (log, msg) => { state.shiftLog = log; save(); showToast(msg, "success"); renderShiftTasks(); renderShiftAlerts(); };
   el.querySelectorAll(".task-done-btn").forEach((b) => b.addEventListener("click", () => {
@@ -133,6 +151,59 @@ export function renderShiftTasks() {
   function staff() {
     return [{ id: OWNER_ID, name: t.owner }, ...(state.staffMembers || []).map((s) => ({ id: s.id, name: s.name }))];
   }
+}
+
+// Çalışanın sade ana paneli (Satışlar sekmesinin üstü): ad, rol, vardiya, görev, devir teslim, duyurular
+export function renderMyPanel() {
+  const el = document.getElementById("myPanelCard");
+  if (!el) return;
+  const t = T();
+  const me = currentStaffInfo();
+  const isStaff = !!(state.currentStaff || state.staffAccess);
+  const now = new Date();
+  const ann = activeAnnouncements(state.shiftLog, now);
+  if (!isStaff && !ann.length) { el.style.display = "none"; return; }
+  el.style.display = "";
+  const myOpen = (state.cashSessions || []).find((s) => s && s.kind === "shift" && s.staffId === me.staffId && !s.closedAt);
+  const planned = plannedShiftNow(normalizePlan(state.shiftPlan), me.staffId, now);
+  const tasks = openTasks(state.shiftLog, { staffId: me.staffId, now }).length;
+  const handover = !myOpen && latestPendingHandover(state.shiftLog, me.staffId);
+  let html = "";
+  if (isStaff) {
+    html += `<p class="card-title">${t.panelHello}, ${escapeHtml(me.staffName)} <small>· ${escapeHtml(roleText(state.currentStaff || { role: state.staffAccess && state.staffAccess.role }))}</small></p>
+      <p class="card-subtitle" style="margin:2px 0;">${t.panelBranch}: ${escapeHtml(state.businessName || "—")}</p>
+      <p class="card-subtitle" style="margin:2px 0;">${myOpen ? "🟢 " + t.panelOpenShift : planned ? `${t.panelShift}: <b>${escapeHtml(planned.template.name)}</b> ${planned.template.start}–${planned.template.end}` : t.panelNoShift}</p>
+      ${tasks ? `<p class="card-subtitle" style="margin:2px 0;">${t.panelTasks}: <b>${tasks}</b></p>` : ""}
+      ${handover ? `<p class="card-subtitle" style="margin:2px 0;">🔔 ${t.panelHandover}</p>` : ""}`;
+  }
+  if (ann.length) {
+    html += `<p class="card-subtitle" style="margin-top:8px;"><b>${t.annTitle}</b></p>`;
+    ann.forEach((a) => { html += `<p class="card-subtitle" style="margin:2px 0;">• ${escapeHtml(a.text)}</p>`; });
+  }
+  el.innerHTML = html;
+}
+
+function bindAnnouncements(el, t, me, manage) {
+  if (!manage) return;
+  const addBtn = el.querySelector("#annAddBtn");
+  if (addBtn) addBtn.addEventListener("click", () => {
+    const r = addAnnouncement(state.shiftLog, { text: el.querySelector("#annText").value, until: el.querySelector("#annUntil").value || "", by: me.staffName });
+    if (r.error) return showToast(t.annErr, "error");
+    state.shiftLog = r.log;
+    logAudit("Duyuru eklendi", r.entry.text);
+    save();
+    showToast(t.annAdded, "success");
+    renderShiftTasks();
+    renderMyPanel();
+  });
+  el.querySelectorAll(".ann-del-btn").forEach((b) => b.addEventListener("click", () => {
+    const r = removeAnnouncement(state.shiftLog, b.dataset.id);
+    if (r.error) return;
+    state.shiftLog = r.log;
+    save();
+    renderShiftTasks();
+    renderMyPanel();
+  }));
 }
 
 let reportDays = 7;

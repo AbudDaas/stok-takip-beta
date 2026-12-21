@@ -137,7 +137,7 @@ export function lateMinutes(plannedStart, actualStart) {
 // Biten kayıtları (onaylanmış devir teslim, tamamlanan/iptal görev) eskiden başlayarak atar; AÇIK görev ve açık sorun asla atılmaz
 export function trimLog(log, max = 300) {
   const out = [...(log || [])];
-  const finished = (e) => (e.type === "task" ? e.status !== "open" : e.type === "handover" ? !!e.ack && !(e.issue && e.issue.status === "open") : true);
+  const finished = (e) => (e.type === "task" ? e.status !== "open" : e.type === "handover" ? !!e.ack && !(e.issue && e.issue.status === "open") : e.type === "announcement" ? e.status !== "active" : true);
   while (out.length > max) {
     const i = out.findIndex(finished);
     if (i === -1) break;
