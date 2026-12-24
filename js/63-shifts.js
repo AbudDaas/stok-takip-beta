@@ -7,9 +7,11 @@ import { escapeHtml, formatMoney, genId, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { currentStaffInfo, OWNER_ID } from './33-staff-sales-report.js';
 import { hasPermission } from './47-staff-permissions.js';
+import { openTasks } from './65-shift-tasks.js';
 import {
   normalizePlan, addTemplate, removeTemplate, assign, unassign, plannedShiftNow, lateMinutes,
-  buildHandoverAuto, createHandover, latestPendingHandover, ackHandover, resolveHandoverIssue, openIssues
+  buildHandoverAuto, createHandover, latestPendingHandover, ackHandover, resolveHandoverIssue, openIssues,
+  normalizeSettings, setSettings, addHelp, resolveHelp, openHelp
 } from './64-shift-plan.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -38,6 +40,26 @@ export function currentShiftId() {
   const s = openShiftFor(state.cashSessions, me.staffId);
   return s ? s.id : null;
 }
+
+// Stok hareketi hangi vardiya sayacına yazılır? (satış/iade zaten satış raporunda)
+export function stockBucket(type, delta) {
+  if (["sale", "sale_cancel", "return"].includes(type)) return null;
+  if (type === "waste") return "waste";
+  if (["count", "manual_set", "reset"].includes(type)) return "adjust";
+  if (delta > 0) return "in";
+  if (delta < 0) return "out";
+  return null;
+}
+
+export function bumpStock(sessions, shiftId, bucket) {
+  if (!bucket) return sessions;
+  return (sessions || []).map((s) => (isShift(s) && s.id === shiftId && !s.closedAt ? { ...s, stock: { ...(s.stock || {}), [bucket]: ((s.stock || {})[bucket] || 0) + 1 } } : s));
+}
+
+state.shiftIdProvider = currentShiftId;
+state.shiftStockTick = (movement, shiftId) => {
+  state.cashSessions = bumpStock(state.cashSessions, shiftId, stockBucket(movement.type, movement.delta));
+};
 
 // Hata: { error: "amount" } geçersiz tutar, { error: "open" } zaten açık vardiya var
 // planned: { name, plannedStart (ISO), lateMin } isteğe bağlı
@@ -132,7 +154,8 @@ export function buildShiftReport(shift, { sales, returns, sessions, to }) {
     returnsCount: rets.length,
     returnsTotal: r2(rets.reduce((sum, r) => sum + (Number(r.totalRefund) || 0), 0)),
     moveIn: r2(moveIn),
-    moveOut: r2(moveOut)
+    moveOut: r2(moveOut),
+    stock: { ...(shift.stock || {}) }
   };
 }
 
@@ -179,7 +202,7 @@ const TXT = {
     review: "İnceleme bekliyor", reviewed: "Sonuçlandı", resolve: "Sonuçlandır", reviewNote: "Kasa farkı için açıklama / sonuç", reviewsTitle: "İnceleme bekleyen kasa farkları", issuesTitle: "Sorun bildirilen devir teslimler",
     resolved: "Kaydedildi", planTitle: "🗓️ Vardiya planı", tplName: "Vardiya adı (örn. Sabah)", tplStart: "Başlangıç", tplEnd: "Bitiş", addTpl: "Vardiya ekle", days: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
     tplErrName: "Vardiya adı yaz", tplErrTime: "Saatleri doğru gir (başlangıç ve bitiş farklı olmalı)", tplErrDays: "En az bir gün seç", assignTitle: "Çalışan ata", pickStaff: "Çalışan", pickTpl: "Vardiya", oneOff: "Tek seferlik tarih (boşsa her hafta)",
-    assignBtn: "Ata", conflict: "Uyarı: çakışan vardiya", dup: "Bu atama zaten var", planEmpty: "Henüz vardiya şablonu yok", remove: "Sil", owner: "İşletme sahibi", weekly: "her hafta"
+    assignBtn: "Ata", conflict: "Uyarı: çakışan vardiya", dup: "Bu atama zaten var", planEmpty: "Henüz vardiya şablonu yok", remove: "Sil", owner: "İşletme sahibi", weekly: "her hafta", helpBtn: "🆘 Yardım iste", helpPrompt: "Ne yardımı lazım?", helpSent: "Yardım talebi gönderildi", helpTitle: "Yardım talepleri", offlineClose: "Çevrimdışıyken vardiya kapatılamaz; internete bağlanınca dene", needNote: "Devir teslim notu zorunlu", openTasks: "açık görev", stockSum: "Stok işlemleri", setTitle: "⚙️ Vardiya ayarları", setOpenShift: "Satış için açık vardiya şart", setNote: "Kapanışta devir teslim notu zorunlu", setRefund: "İadede yönetici PIN onayı", setCancel: "Satış iptalinde yönetici PIN onayı", setDisc: "Şu orandan (%) büyük indirimde onay (0 = kapalı)", setSaved: "Ayarlar kaydedildi", stWaste: "zayiat", stAdjust: "düzeltme", stIn: "giriş", stOut: "çıkış"
   },
   en: {
     title: "👤 Cashier shift", none: "No open shift", open: "Open shift", close: "Close shift", opening: "Opening cash", counted: "Counted cash",
@@ -190,7 +213,7 @@ const TXT = {
     review: "Awaiting review", reviewed: "Resolved", resolve: "Resolve", reviewNote: "Explanation / outcome for the cash difference", reviewsTitle: "Cash differences awaiting review", issuesTitle: "Handover problems reported",
     resolved: "Saved", planTitle: "🗓️ Shift plan", tplName: "Shift name (e.g. Morning)", tplStart: "Start", tplEnd: "End", addTpl: "Add shift", days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     tplErrName: "Enter a shift name", tplErrTime: "Enter valid times (start and end must differ)", tplErrDays: "Pick at least one day", assignTitle: "Assign staff", pickStaff: "Staff", pickTpl: "Shift", oneOff: "One-off date (empty = every week)",
-    assignBtn: "Assign", conflict: "Warning: overlapping shift", dup: "This assignment already exists", planEmpty: "No shift templates yet", remove: "Delete", owner: "Business owner", weekly: "weekly"
+    assignBtn: "Assign", conflict: "Warning: overlapping shift", dup: "This assignment already exists", planEmpty: "No shift templates yet", remove: "Delete", owner: "Business owner", weekly: "weekly", helpBtn: "🆘 Ask for help", helpPrompt: "What help do you need?", helpSent: "Help request sent", helpTitle: "Help requests", offlineClose: "Cannot close a shift while offline; try again when connected", needNote: "Handover note is required", openTasks: "open tasks", stockSum: "Stock actions", setTitle: "⚙️ Shift settings", setOpenShift: "Require an open shift to sell", setNote: "Require handover note on close", setRefund: "Manager PIN approval for refunds", setCancel: "Manager PIN approval for sale cancellation", setDisc: "Approval for discounts above (%) (0 = off)", setSaved: "Settings saved", stWaste: "waste", stAdjust: "adjustments", stIn: "in", stOut: "out"
   },
   ar: {
     title: "👤 وردية الكاشير", none: "لا توجد وردية مفتوحة", open: "فتح الوردية", close: "إغلاق الوردية", opening: "النقد الافتتاحي", counted: "النقد المعدود",
@@ -201,7 +224,7 @@ const TXT = {
     review: "بانتظار المراجعة", reviewed: "تمت المعالجة", resolve: "إنهاء", reviewNote: "شرح / نتيجة فرق الصندوق", reviewsTitle: "فروقات صندوق بانتظار المراجعة", issuesTitle: "مشاكل تسليم تم الإبلاغ عنها",
     resolved: "تم الحفظ", planTitle: "🗓️ خطة الورديات", tplName: "اسم الوردية (مثال: صباحية)", tplStart: "البداية", tplEnd: "النهاية", addTpl: "إضافة وردية", days: ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"],
     tplErrName: "اكتب اسم الوردية", tplErrTime: "أدخل أوقاتاً صحيحة (البداية والنهاية مختلفتان)", tplErrDays: "اختر يوماً واحداً على الأقل", assignTitle: "تعيين موظف", pickStaff: "الموظف", pickTpl: "الوردية", oneOff: "تاريخ لمرة واحدة (فارغ = كل أسبوع)",
-    assignBtn: "تعيين", conflict: "تحذير: وردية متداخلة", dup: "هذا التعيين موجود", planEmpty: "لا توجد ورديات بعد", remove: "حذف", owner: "صاحب العمل", weekly: "أسبوعياً"
+    assignBtn: "تعيين", conflict: "تحذير: وردية متداخلة", dup: "هذا التعيين موجود", planEmpty: "لا توجد ورديات بعد", remove: "حذف", owner: "صاحب العمل", weekly: "أسبوعياً", helpBtn: "🆘 اطلب مساعدة", helpPrompt: "ما المساعدة المطلوبة؟", helpSent: "تم إرسال طلب المساعدة", helpTitle: "طلبات المساعدة", offlineClose: "لا يمكن إغلاق الوردية بدون اتصال؛ حاول عند الاتصال", needNote: "ملاحظة التسليم مطلوبة", openTasks: "مهام مفتوحة", stockSum: "عمليات المخزون", setTitle: "⚙️ إعدادات الورديات", setOpenShift: "اشتراط وردية مفتوحة للبيع", setNote: "اشتراط ملاحظة تسليم عند الإغلاق", setRefund: "موافقة PIN المدير للإرجاع", setCancel: "موافقة PIN المدير لإلغاء البيع", setDisc: "موافقة للخصم الأكبر من (%) (0 = معطل)", setSaved: "تم حفظ الإعدادات", stWaste: "هدر", stAdjust: "تعديلات", stIn: "دخول", stOut: "خروج"
   }
 };
 const T = () => TXT[document.documentElement.lang || "tr"] || TXT.tr;
@@ -252,6 +275,16 @@ export function renderShifts() {
     </div>`;
   }
 
+  html += `<button type="button" class="btn" id="shiftHelpBtn">${t.helpBtn}</button>`;
+  if (manage) {
+    const helps = openHelp(state.shiftLog);
+    if (helps.length) {
+      html += `<p class="card-subtitle" style="margin-top:8px;"><b>${t.helpTitle}</b></p>`;
+      helps.forEach((h) => {
+        html += `<p class="card-subtitle" style="margin:2px 0;">${escapeHtml(h.staffName)} · ${timeStr(h.createdAt)}: ${escapeHtml(h.text)} <button type="button" class="btn help-resolve-btn" data-id="${escapeHtml(h.id)}">${t.resolve}</button></p>`;
+      });
+    }
+  }
   if (!open.length) html += `<p class="card-subtitle">${t.none}</p>`;
   open.forEach((s) => {
     const exp = shiftExpected(s, state.sales, state.cashSessions, undefined, state.returns);
@@ -322,10 +355,19 @@ function bindShiftEvents(el, me, t) {
       const row = btn.closest(".shift-open-row");
       const counted = row.querySelector(".shift-counted").value;
       const shift = state.cashSessions.find((s) => s.id === row.dataset.id);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return showToast(t.offlineClose, "error");
+      const cfg = normalizeSettings(state.shiftPlan);
+      const noteVal = (row.querySelector(".shift-handover-note") || { value: "" }).value;
+      if (cfg.requireHandoverNote && !String(noteVal).trim()) return showToast(t.needNote, "error");
       const res = closeShift(state.cashSessions, row.dataset.id, { counted, sales: state.sales, returns: state.returns });
       if (res.error) return showToast(t.amount, "error");
       const e = res.entry;
-      const summary = `${e.report.salesCount} ${t.sales} (${money(e.report.salesTotal)}) · ${e.report.returnsCount} ${t.returns}\n${t.expected}: ${money(e.expected)}\n${t.counted}: ${money(e.counted)}\n${t.diff}: ${e.difference > 0 ? "+" : ""}${money(e.difference)}\n\n${t.confirmClose}`;
+      const st = e.report.stock || {};
+      const stockLine = Object.keys(st).length ? `\n${t.stockSum}: ${[["waste", t.stWaste], ["adjust", t.stAdjust], ["in", t.stIn], ["out", t.stOut]].filter(([k]) => st[k]).map(([k, l]) => `${st[k]} ${l}`).join(", ")}` : "";
+      const myOpen = openTasks(state.shiftLog, { staffId: shift.staffId }).length;
+      const pendOrders = (state.incomingOrders || []).filter((o) => o.status !== "tamamlandi").length;
+      const todo = myOpen || pendOrders ? `\n⚠ ${myOpen} ${t.openTasks} · ${pendOrders} ${t.pendingOrders}` : "";
+      const summary = `${e.report.salesCount} ${t.sales} (${money(e.report.salesTotal)}) · ${e.report.returnsCount} ${t.returns}\n${t.expected}: ${money(e.expected)}\n${t.counted}: ${money(e.counted)}\n${t.diff}: ${e.difference > 0 ? "+" : ""}${money(e.difference)}${stockLine}${todo}\n\n${t.confirmClose}`;
       if (!window.confirm(summary)) return;
       state.cashSessions = res.sessions;
       const noteEl = row.querySelector(".shift-handover-note");
@@ -339,6 +381,28 @@ function bindShiftEvents(el, me, t) {
       state.shiftLog = h.log;
       logAudit("Vardiya kapatıldı", `${e.staffName} — beklenen ${money(e.expected)}, sayılan ${money(e.counted)}, fark ${money(e.difference)}`);
       showToast(t.closed, "success");
+      afterChange();
+    });
+  });
+
+  const helpBtn = document.getElementById("shiftHelpBtn");
+  if (helpBtn) {
+    helpBtn.addEventListener("click", () => {
+      const text = window.prompt(t.helpPrompt, "");
+      if (text === null) return;
+      const r = addHelp(state.shiftLog, { staffId: me.staffId, staffName: me.staffName, text });
+      if (r.error) return;
+      state.shiftLog = r.log;
+      logAudit("Yardım talebi", `${me.staffName}: ${r.entry.text}`);
+      showToast(t.helpSent, "success");
+      afterChange();
+    });
+  }
+  el.querySelectorAll(".help-resolve-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const r = resolveHelp(state.shiftLog, btn.dataset.id, { by: me.staffName });
+      if (r.error) return;
+      state.shiftLog = r.log;
       afterChange();
     });
   });
@@ -418,6 +482,14 @@ export function renderShiftPlan() {
       html += `<p class="card-subtitle" style="margin:2px 0;">${escapeHtml(a.staffName || a.staffId)} → ${escapeHtml(tplName(a.templateId))} (${a.date || t.weekly}) <button type="button" class="btn asg-del" data-id="${escapeHtml(a.id)}">${t.remove}</button></p>`;
     });
   }
+  const cfg = normalizeSettings(plan);
+  html += `<p class="card-subtitle" style="margin-top:14px;"><b>${t.setTitle}</b></p>
+    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setOpenShift" ${cfg.requireOpenShift ? "checked" : ""} /> ${t.setOpenShift}</label>
+    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setNote" ${cfg.requireHandoverNote ? "checked" : ""} /> ${t.setNote}</label>
+    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setRefund" ${cfg.approvals.refund ? "checked" : ""} /> ${t.setRefund}</label>
+    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setCancel" ${cfg.approvals.cancel ? "checked" : ""} /> ${t.setCancel}</label>
+    <label class="card-subtitle" style="display:block;">${t.setDisc} <input type="number" id="setDisc" min="0" max="100" step="1" value="${cfg.approvals.discountPct}" style="width:80px;" /></label>
+    <button type="button" class="btn" id="setSaveBtn">💾</button>`;
   el.innerHTML = html;
 
   const commit = (nextPlan) => {
@@ -441,6 +513,16 @@ export function renderShiftPlan() {
     logAudit("Vardiya şablonu silindi", tplName(b.dataset.id));
     commit(removeTemplate(plan, b.dataset.id));
   }));
+  document.getElementById("setSaveBtn").addEventListener("click", () => {
+    const next = setSettings(plan, {
+      requireOpenShift: document.getElementById("setOpenShift").checked,
+      requireHandoverNote: document.getElementById("setNote").checked,
+      approvals: { refund: document.getElementById("setRefund").checked, cancel: document.getElementById("setCancel").checked, discountPct: Number(document.getElementById("setDisc").value) || 0 }
+    });
+    logAudit("Vardiya ayarları değişti", JSON.stringify(next.settings));
+    showToast(t.setSaved, "success");
+    commit(next);
+  });
   const addAsg = document.getElementById("asgAddBtn");
   if (addAsg) {
     addAsg.addEventListener("click", () => {

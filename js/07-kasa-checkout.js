@@ -1,4 +1,5 @@
 import { state } from './00-state.js';
+import { checkoutGate } from './69-approvals.js';
 import { locale, save, saveWithMerge } from './01-firebase-core.js';
 import { escapeHtml, formatQty, formatTL, genId, showPrompt, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
@@ -859,8 +860,18 @@ function completeSaleImpl() {
     showToast(`${state.t("alertSaleComplete")} ${formatTL(total)}${customerName ? " (" + state.t("veresiyeLabel") + ": " + customerName + ")" : ""}`, "success");
   }
 
-export function completeSale() {
-    measurePerf("completeSale", completeSaleImpl);
+let completing = false;
+export async function completeSale() {
+    if (completing || !state.cart.length) return measurePerf("completeSale", completeSaleImpl);
+    completing = true;
+    try {
+      const subtotal = state.cart.reduce((sum, c) => sum + calcLineTotal(c), 0);
+      const raw = blockedFor(state.currentStaff).noDiscount ? 0 : Number(document.getElementById("cartDiscount").value) || 0;
+      if (!(await checkoutGate({ discount: Math.min(raw, subtotal), subtotal }))) return;
+      measurePerf("completeSale", completeSaleImpl);
+    } finally {
+      completing = false;
+    }
   }
 
 export function openQuickBarcodeScan(targetInputId) {

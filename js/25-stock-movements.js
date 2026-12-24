@@ -124,6 +124,12 @@ export function recordStockMovement(options) {
   try {
     const movement = buildMovement({ actor: getActorName(), ...options });
     if (movement.delta === 0 && movement.requested == null) return null;
+    // Vardiya bağı: 63-shifts.js kancaları kurar (içe aktarma döngüsünden kaçınmak için state üzerinden)
+    const shiftId = state.shiftIdProvider ? state.shiftIdProvider() : null;
+    if (shiftId) {
+      movement.shiftId = shiftId;
+      if (state.shiftStockTick) state.shiftStockTick(movement, shiftId);
+    }
     persist(movement);
     return movement;
   } catch (e) {

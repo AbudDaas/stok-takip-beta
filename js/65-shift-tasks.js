@@ -1,7 +1,7 @@
 // Vardiya görevleri, uyarılar ve çalışan bazlı vardiya raporu. Saf mantık; arayüz 66-shift-extras.js'te.
 // Görevler state.shiftLog içinde { type:"task", ... } olarak devir teslim kayıtlarıyla birlikte durur.
 import { genId } from './02-utils.js';
-import { plannedShiftNow, latestPendingHandover, openIssues, trimLog } from './64-shift-plan.js';
+import { plannedShiftNow, latestPendingHandover, openIssues, openHelp, trimLog } from './64-shift-plan.js';
 
 const PRIORITIES = ["low", "normal", "high"];
 const PRIORITY_RANK = { high: 0, normal: 1, low: 2 };
@@ -149,6 +149,8 @@ export function shiftAlerts({ plan, sessions, log, now = new Date(), me, manage 
     if (reviews) push({ id: "reviews", level: "warn", key: "reviews", n: reviews });
     const issues = openIssues(log).length;
     if (issues) push({ id: "issues", level: "warn", key: "issues", n: issues });
+    const helps = openHelp(log).length;
+    if (helps) push({ id: "help", level: "warn", key: "help", n: helps });
     const overdue = openTasks(log, { now }).filter((t) => isOverdue(t, now)).length;
     if (overdue) push({ id: "tasksOverdue", level: "warn", key: "tasksOverdue", n: overdue });
   }

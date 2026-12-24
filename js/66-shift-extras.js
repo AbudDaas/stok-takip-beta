@@ -19,7 +19,7 @@ const TXT = {
     panelHello: "Merhaba", panelBranch: "İşletme", panelShift: "Bugünkü vardiyan", panelNoShift: "Bugün için planlı vardiyan yok", panelOpenShift: "Vardiyan açık", panelTasks: "Açık görevin", panelHandover: "Önceki vardiyadan devir teslim notu var",
     annTitle: "📣 Duyurular", annPlaceholder: "Duyuru yaz (herkes görür)", annUntil: "Son gün (isteğe bağlı)", annAdd: "Duyuru ekle", annErr: "Duyuru metni yaz", annAdded: "Duyuru eklendi", annRemove: "Kaldır",
     upcoming: "Vardiyan {time}'de başlıyor", notOpened: "Planlı vardiyan {time}'de başladı, henüz açmadın", notClosed: "Vardiyanı kapatmayı unuttun", tasksMine: "{n} açık görevin var", handoverPending: "Önceki vardiyadan devir teslim notu var",
-    staffNotOpened: "{name} vardiyasını açmadı ({time})", staffNotClosed: "{name} vardiyasını kapatmadı", reviews: "{n} kasa farkı inceleme bekliyor", issues: "{n} devir teslim sorunu bekliyor", tasksOverdue: "{n} görev gecikti"
+    staffNotOpened: "{name} vardiyasını açmadı ({time})", staffNotClosed: "{name} vardiyasını kapatmadı", reviews: "{n} kasa farkı inceleme bekliyor", issues: "{n} devir teslim sorunu bekliyor", tasksOverdue: "{n} görev gecikti", help: "{n} yardım talebi var"
   },
   en: {
     tasksTitle: "✅ Shift tasks", noTasks: "No open tasks", done: "Done", doneBy: "completed by", overdue: "overdue", due: "due", cancel: "Cancel", addTitle: "Assign a task",
@@ -30,7 +30,7 @@ const TXT = {
     panelHello: "Hello", panelBranch: "Business", panelShift: "Your shift today", panelNoShift: "No planned shift for you today", panelOpenShift: "Your shift is open", panelTasks: "Your open tasks", panelHandover: "There is a handover note from the previous shift",
     annTitle: "📣 Announcements", annPlaceholder: "Write an announcement (everyone sees it)", annUntil: "Last day (optional)", annAdd: "Add announcement", annErr: "Enter the announcement text", annAdded: "Announcement added", annRemove: "Remove",
     upcoming: "Your shift starts at {time}", notOpened: "Your shift started at {time} and is not open yet", notClosed: "You forgot to close your shift", tasksMine: "You have {n} open tasks", handoverPending: "There is a handover note from the previous shift",
-    staffNotOpened: "{name} has not opened their shift ({time})", staffNotClosed: "{name} has not closed their shift", reviews: "{n} cash differences await review", issues: "{n} handover problems pending", tasksOverdue: "{n} tasks overdue"
+    staffNotOpened: "{name} has not opened their shift ({time})", staffNotClosed: "{name} has not closed their shift", reviews: "{n} cash differences await review", issues: "{n} handover problems pending", tasksOverdue: "{n} tasks overdue", help: "{n} help requests"
   },
   ar: {
     tasksTitle: "✅ مهام الوردية", noTasks: "لا توجد مهام مفتوحة", done: "تم", doneBy: "أنجزها", overdue: "متأخرة", due: "الموعد", cancel: "إلغاء", addTitle: "إسناد مهمة",
@@ -41,7 +41,7 @@ const TXT = {
     panelHello: "مرحباً", panelBranch: "المنشأة", panelShift: "ورديتك اليوم", panelNoShift: "لا توجد وردية مخططة لك اليوم", panelOpenShift: "ورديتك مفتوحة", panelTasks: "مهامك المفتوحة", panelHandover: "هناك ملاحظة تسليم من الوردية السابقة",
     annTitle: "📣 الإعلانات", annPlaceholder: "اكتب إعلاناً (يراه الجميع)", annUntil: "آخر يوم (اختياري)", annAdd: "إضافة إعلان", annErr: "اكتب نص الإعلان", annAdded: "تمت إضافة الإعلان", annRemove: "إزالة",
     upcoming: "تبدأ ورديتك الساعة {time}", notOpened: "بدأت ورديتك الساعة {time} ولم تفتحها بعد", notClosed: "نسيت إغلاق ورديتك", tasksMine: "لديك {n} مهام مفتوحة", handoverPending: "هناك ملاحظة تسليم من الوردية السابقة",
-    staffNotOpened: "{name} لم يفتح ورديته ({time})", staffNotClosed: "{name} لم يغلق ورديته", reviews: "{n} فروقات صندوق بانتظار المراجعة", issues: "{n} مشاكل تسليم معلقة", tasksOverdue: "{n} مهام متأخرة"
+    staffNotOpened: "{name} لم يفتح ورديته ({time})", staffNotClosed: "{name} لم يغلق ورديته", reviews: "{n} فروقات صندوق بانتظار المراجعة", issues: "{n} مشاكل تسليم معلقة", tasksOverdue: "{n} مهام متأخرة", help: "{n} طلبات مساعدة"
   }
 };
 const T = () => TXT[document.documentElement.lang || "tr"] || TXT.tr;

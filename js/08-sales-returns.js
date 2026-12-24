@@ -12,6 +12,7 @@ import { renderWasteReport } from './35-waste.js';
 import { renderShifts, renderShiftPlan, currentShiftId } from './63-shifts.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
 import { blockedFor } from './47-staff-permissions.js';
+import { requireApproval } from './69-approvals.js';
 import { renderShiftTasks, renderShiftReport } from './66-shift-extras.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
@@ -28,6 +29,7 @@ export function getReturnedQtyForItem(saleId, itemName) {
 
 export async function openReturnModal(saleId) {
     if (blockedFor(state.currentStaff).noRefund) return showToast(state.t("permDenied"), "error");
+    if (!(await requireApproval("refund"))) return;
     // 35 günden eski satış arşivdeyse belgeye geri alınır (iade onu değiştirecek)
     const sale = await restoreSaleForEdit(saleId);
     if (!sale) return;
@@ -113,6 +115,7 @@ export function confirmReturn() {
 
 export async function cancelSale(saleId) {
     if (blockedFor(state.currentStaff).noRefund) return showToast(state.t("permDenied"), "error");
+    if (!(await requireApproval("cancel"))) return;
     const sale = await restoreSaleForEdit(saleId);
     if (!sale) return;
     if (!confirm(`${state.t("confirmCancelSale")}\n${formatTL(sale.total)} ${state.t("confirmCancelSaleDetail")}`)) {
