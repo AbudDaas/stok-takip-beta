@@ -10,8 +10,59 @@ export function emptyPlan() {
 export function normalizePlan(p) {
   return {
     templates: Array.isArray(p && p.templates) ? p.templates : [],
-    assignments: Array.isArray(p && p.assignments) ? p.assignments : []
+    assignments: Array.isArray(p && p.assignments) ? p.assignments : [],
+    ...(p && p.settings && typeof p.settings === "object" ? { settings: p.settings } : {})
   };
+}
+
+// ---- Vardiya ayarları (shiftPlan.settings içinde; yeni üst alan gerekmez) ----
+export function normalizeSettings(plan) {
+  const s = (plan && plan.settings) || {};
+  const a = s.approvals || {};
+  const pct = Number(a.discountPct);
+  return {
+    requireOpenShift: !!s.requireOpenShift,
+    requireHandoverNote: !!s.requireHandoverNote,
+    approvals: { refund: !!a.refund, cancel: !!a.cancel, discountPct: Number.isFinite(pct) && pct > 0 ? Math.min(pct, 100) : 0 }
+  };
+}
+
+export function setSettings(plan, patch) {
+  const p = normalizePlan(plan);
+  const cur = normalizeSettings(p);
+  const next = { ...cur, ...patch, approvals: { ...cur.approvals, ...((patch && patch.approvals) || {}) } };
+  return { ...p, settings: normalizeSettings({ settings: next }) };
+}
+
+// kind: "refund" | "cancel" | "discount" (discount için pct: indirimin sepete oranı, %)
+export function needsApproval(settings, kind, { pct } = {}) {
+  const a = normalizeSettings({ settings }).approvals;
+  if (kind === "refund") return a.refund;
+  if (kind === "cancel") return a.cancel;
+  if (kind === "discount") return a.discountPct > 0 && Number(pct) > a.discountPct;
+  return false;
+}
+
+// ---- Yardım talebi (shiftLog içinde type:"help") ----
+export function addHelp(log, { staffId, staffName, text, now, id }) {
+  const t = String(text || "").trim().slice(0, 200);
+  if (!t) return { error: "text" };
+  const entry = { id: id || genId(), type: "help", status: "open", staffId, staffName: staffName || "", text: t, createdAt: now || new Date().toISOString() };
+  return { log: trimLog([...(log || []), entry]), entry };
+}
+
+export function resolveHelp(log, id, { by, now }) {
+  let found = false;
+  const next = (log || []).map((h) => {
+    if (h.id !== id || h.type !== "help" || h.status !== "open") return h;
+    found = true;
+    return { ...h, status: "resolved", by: by || "", at: now || new Date().toISOString() };
+  });
+  return found ? { log: next } : { error: "missing" };
+}
+
+export function openHelp(log) {
+  return (log || []).filter((h) => h && h.type === "help" && h.status === "open");
 }
 
 export function toMinutes(hhmm) {
@@ -43,7 +94,7 @@ export function addTemplate(plan, { name, start, end, days, id }) {
 
 export function removeTemplate(plan, id) {
   const p = normalizePlan(plan);
-  return { templates: p.templates.filter((t) => t.id !== id), assignments: p.assignments.filter((a) => a.templateId !== id) };
+  return { ...p, templates: p.templates.filter((t) => t.id !== id), assignments: p.assignments.filter((a) => a.templateId !== id) };
 }
 
 // Bir şablonun belirli bir günde kapladığı aralık (dakika; gece vardiyasında bitiş 1440'ı geçer)
@@ -137,7 +188,7 @@ export function lateMinutes(plannedStart, actualStart) {
 // Biten kayıtları (onaylanmış devir teslim, tamamlanan/iptal görev) eskiden başlayarak atar; AÇIK görev ve açık sorun asla atılmaz
 export function trimLog(log, max = 300) {
   const out = [...(log || [])];
-  const finished = (e) => (e.type === "task" ? e.status !== "open" : e.type === "handover" ? !!e.ack && !(e.issue && e.issue.status === "open") : e.type === "announcement" ? e.status !== "active" : true);
+  const finished = (e) => (e.type === "task" ? e.status !== "open" : e.type === "handover" ? !!e.ack && !(e.issue && e.issue.status === "open") : e.type === "announcement" ? e.status !== "active" : e.type === "help" ? e.status !== "open" : true);
   while (out.length > max) {
     const i = out.findIndex(finished);
     if (i === -1) break;

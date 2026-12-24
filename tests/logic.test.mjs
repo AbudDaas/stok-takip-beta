@@ -65,6 +65,9 @@ import { addTask, completeTask, cancelTask, isOverdue, openTasks, doneTasks, shi
 import { trimLog } from "../js/64-shift-plan.js";
 import { PRESETS, resolveRole, applyRoleToStaff, addCustomRole, removeCustomRole, detachRole, roleLabelOf, startTabFor } from "../js/67-role-presets.js";
 import { addAnnouncement, removeAnnouncement, activeAnnouncements } from "../js/65-shift-tasks.js";
+import { normalizeSettings, setSettings, needsApproval, addHelp, resolveHelp, openHelp } from "../js/64-shift-plan.js";
+import { stockBucket, bumpStock } from "../js/63-shifts.js";
+import { approverCandidates, actorNeedsApproval } from "../js/69-approvals.js";
 import { PERMISSION_KEYS, hasPermission } from "../js/47-staff-permissions.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
@@ -2272,7 +2275,7 @@ test("vardiya: kapanış raporu ve fark varsa inceleme açılır; sonuçlandır�
   assert.equal(r.entry.expected, 140);
   assert.equal(r.entry.difference, 0);
   assert.equal(r.entry.review, undefined);
-  assert.deepEqual(r.entry.report, { salesCount: 2, salesTotal: 130, byPayment: { nakit: 50, kart: 80, veresiye: 0 }, returnsCount: 1, returnsTotal: 10, moveIn: 0, moveOut: 0 });
+  assert.deepEqual(r.entry.report, { salesCount: 2, salesTotal: 130, byPayment: { nakit: 50, kart: 80, veresiye: 0 }, returnsCount: 1, returnsTotal: 10, moveIn: 0, moveOut: 0, stock: {} });
   const d = closeShift([sh], "s1", { counted: "135", sales, returns, now: "2026-12-20T17:00:00.000Z" });
   assert.equal(d.entry.difference, -5);
   assert.deepEqual(d.entry.review, { status: "open" });
@@ -2502,11 +2505,79 @@ test("duyuru: ekleme, süre, silme ve en yenisi önce", () => {
 
 test("roller: enforcement noktaları kodda var (indirim, iade, kasa)", () => {
   const read = (f) => nodeFs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8");
-  assert.equal((read("07-kasa-checkout.js").match(/blockedFor\(state\.currentStaff\)\.noDiscount/g) || []).length, 2);
+  assert.equal((read("07-kasa-checkout.js").match(/blockedFor\(state\.currentStaff\)\.noDiscount/g) || []).length, 3);
   const s = read("08-sales-returns.js");
   assert.ok(/openReturnModal[\s\S]{0,200}noRefund/.test(s) && /cancelSale[\s\S]{0,200}noRefund/.test(s), "iade/iptal koruması");
   assert.ok(s.includes("const noRefund = blockedFor(state.currentStaff).noRefund"), "iade düğmeleri gizlenmeli");
   assert.ok(read("03-staff-roles.js").includes("applyPermissionUI(blocked)"), "ekran yetkileri uygulanmalı");
+});
+
+test("Vardiya ayarları: varsayılan kapalı, setSettings korur, plan şablonlarını bozmaz", () => {
+  const d = normalizeSettings({});
+  assert.equal(d.requireOpenShift, false);
+  assert.equal(d.approvals.discountPct, 0);
+  let plan = addTemplate({ templates: [], assignments: [] }, { name: "Sabah", start: "08:00", end: "16:00", days: [1] }).plan;
+  plan = setSettings(plan, { requireOpenShift: true, approvals: { refund: true, discountPct: 150 } });
+  const n = normalizeSettings(plan);
+  assert.equal(n.requireOpenShift, true);
+  assert.equal(n.approvals.refund, true);
+  assert.equal(n.approvals.discountPct, 100);
+  assert.equal(plan.templates.length, 1);
+  const removed = removeTemplate(plan, plan.templates[0].id);
+  assert.equal(normalizeSettings(removed).requireOpenShift, true, "şablon silinince ayar kaybolmamalı");
+});
+
+test("Onay gerekliliği: iade/iptal/indirim eşiği; yönetici muaf", () => {
+  const s = setSettings({}, { approvals: { refund: true, cancel: false, discountPct: 10 } }).settings;
+  assert.equal(needsApproval(s, "refund"), true);
+  assert.equal(needsApproval(s, "cancel"), false);
+  assert.equal(needsApproval(s, "discount", { pct: 10 }), false);
+  assert.equal(needsApproval(s, "discount", { pct: 10.5 }), true);
+  assert.equal(needsApproval({}, "discount", { pct: 90 }), false);
+  assert.equal(actorNeedsApproval(s, "refund", { role: "cashier" }), true);
+  assert.equal(actorNeedsApproval(s, "refund", { role: "manager" }), false);
+  assert.equal(actorNeedsApproval(s, "refund", null), false);
+});
+
+test("Onay verebilecekler: sahip + yönetici; kendi PIN'i ve kasiyer hariç", () => {
+  const c = approverCandidates({ ownerPin: "h1", staffMembers: [{ id: "a", name: "A", role: "manager", pinHash: "h2" }, { id: "b", name: "B", role: "cashier", pinHash: "h3" }, { id: "c", name: "C", role: "manager", pinHash: "" }] }, "x");
+  assert.deepEqual(c.map((x) => x.id), ["owner", "a"]);
+  assert.deepEqual(approverCandidates({ ownerPin: "", staffMembers: [{ id: "a", role: "manager", pinHash: "h2" }] }, "a"), []);
+});
+
+test("Yardım talebi: ekle, çöz, kırpmada açık olan atılmaz", () => {
+  assert.equal(addHelp([], { staffId: "s", text: "  " }).error, "text");
+  let log = addHelp([], { staffId: "s", staffName: "Ali", text: "Kasa takıldı" }).log;
+  assert.equal(openHelp(log).length, 1);
+  const open = log[0];
+  const many = Array.from({ length: 5 }, (_, i) => ({ id: "h" + i, type: "help", status: "resolved" }));
+  const trimmed = trimLog([open, ...many], 2);
+  assert.ok(trimmed.some((e) => e.id === open.id), "açık talep atılmamalı");
+  log = resolveHelp(log, open.id, { by: "Yön" }).log;
+  assert.equal(openHelp(log).length, 0);
+  assert.equal(resolveHelp(log, open.id, {}).error, "missing");
+});
+
+test("Vardiya stok sayaçları: kovalar ve yalnız açık vardiyaya yazma", () => {
+  assert.equal(stockBucket("sale", -1), null);
+  assert.equal(stockBucket("waste", -2), "waste");
+  assert.equal(stockBucket("count", 3), "adjust");
+  assert.equal(stockBucket("purchase", 5), "in");
+  assert.equal(stockBucket("transfer_to_shelf", -5), "out");
+  const sessions = [{ kind: "shift", id: "s1" }, { kind: "shift", id: "s2", closedAt: "x" }];
+  const a = bumpStock(sessions, "s1", "waste");
+  assert.equal(a[0].stock.waste, 1);
+  assert.equal(bumpStock(a, "s1", "waste")[0].stock.waste, 2);
+  assert.equal(bumpStock(sessions, "s2", "waste")[1].stock, undefined);
+});
+
+test("Faz C: kapılar bağlı (satış, iade, iptal, çevrimdışı kapanış, SW)", () => {
+  const read = (f) => nodeFs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8");
+  assert.ok(read("07-kasa-checkout.js").includes("checkoutGate"));
+  assert.ok(read("08-sales-returns.js").includes('requireApproval("refund")'));
+  assert.ok(read("08-sales-returns.js").includes('requireApproval("cancel")'));
+  assert.ok(read("63-shifts.js").includes("navigator.onLine === false"));
+  assert.ok(nodeFs.readFileSync(new URL("../service-worker.js", import.meta.url), "utf8").includes("69-approvals.js"));
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
