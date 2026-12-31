@@ -12,7 +12,7 @@ import { renderWasteReport } from './35-waste.js';
 import { renderShifts, renderShiftPlan, currentShiftId } from './63-shifts.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
 import { blockedFor, isBlindCash } from './47-staff-permissions.js';
-import { requireApproval } from './69-approvals.js';
+import { requireApproval, renderApprovalSettings } from './69-approvals.js';
 import { renderShiftTasks, renderShiftReport } from './66-shift-extras.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
 import { pointsToReverse, reverseSaleLoyalty } from './52-customer-loyalty.js';
@@ -295,6 +295,7 @@ export function renderZReport() {
   renderShiftPlan();
   renderShiftTasks();
   renderShiftReport();
+  renderApprovalSettings();
 
   expectedEl.textContent = formatTL(getExpectedCashToday());
   const usdRow = document.getElementById("zReportActualUsd");

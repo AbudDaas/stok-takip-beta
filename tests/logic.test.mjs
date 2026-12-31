@@ -2662,5 +2662,12 @@ test("kör kasa: kasiyerde beklenen tutar ve vardiya ekranları gizlenir, sayım
   assert.ok(rd("66-shift-extras.js").includes("shiftUiOn"), "görev/rapor/uyarı/panel kasiyerde kapalı");
 });
 
+test("vardiya arayüzü kapalı: kimseye vardiya kartı yok, onay ayarı kartı var", () => {
+  const rd = (f) => nodeFs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+  assert.ok(rd("js/63-shifts.js").includes("export const SHIFT_UI = false"));
+  assert.ok(rd("js/69-approvals.js").includes("renderApprovalSettings"));
+  assert.ok(rd("index.html").includes('id="approvalCard"'));
+});
+
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
 process.exit(failed > 0 ? 1 : 0);

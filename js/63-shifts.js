@@ -257,8 +257,11 @@ export function shiftsOn() {
 }
 
 // Ekranda vardiya kartları görünsün mü? (kasiyerde hiç görünmez)
+// Karar: vardiya kartları (vardiya aç/kapat, plan, görev, rapor, uyarı, panel) kimseye gösterilmez.
+// Yalnız kasa açılışı + gün sonu sayımı (kasa kartı) ve onay ayarları kalır. Kod ileride açılabilsin diye duruyor.
+export const SHIFT_UI = false;
 export function shiftUiOn() {
-  return shiftsOn() && !isBlindCash(state.currentStaff);
+  return SHIFT_UI && shiftsOn() && !isBlindCash(state.currentStaff);
 }
 
 function hideCard(el) {
@@ -468,7 +471,7 @@ function bindShiftEvents(el, me, t) {
 export function renderShiftPlan() {
   const el = document.getElementById("shiftPlanCard");
   if (!el) return;
-  if (!canManage() || isBlindCash(state.currentStaff)) {
+  if (!shiftUiOn() || !canManage()) {
     el.style.display = "none";
     return;
   }
