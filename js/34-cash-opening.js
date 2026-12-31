@@ -12,6 +12,7 @@ import { save } from './01-firebase-core.js';
 import { formatMoney, genId, showToast } from './02-utils.js';
 import { getActorName, logAudit } from './03-staff-roles.js';
 import { currentShiftId } from './63-shifts.js';
+import { isBlindCash } from './47-staff-permissions.js';
 import { latestRate, sanitizeRate } from './27-currency.js';
 
 /** Yerel takvime göre "YYYY-MM-DD". */
@@ -54,6 +55,7 @@ export function upsertOpening(sessions, { key, local, usd, rate, by, now, id }) 
 }
 
 export function saveCashOpening() {
+  if (isBlindCash(state.currentStaff) && getOpeningFor(state.cashSessions, dayKey())) return;
   const localEl = document.getElementById("cashOpeningLocal");
   const usdEl = document.getElementById("cashOpeningUsd");
   const usdValue = state.currency !== "USD" && usdEl ? usdEl.value : "";
@@ -78,6 +80,20 @@ export function saveCashOpening() {
   document.dispatchEvent(new CustomEvent("cash-opening-changed"));
 }
 
+export function setBlindNote(id, beforeId, text) {
+  let n = document.getElementById(id);
+  if (!text) { if (n) n.style.display = "none"; return; }
+  const anchor = document.getElementById(beforeId);
+  if (!n && anchor) {
+    n = document.createElement("p");
+    n.id = id;
+    n.className = "card-subtitle";
+    n.style.fontWeight = "700";
+    anchor.parentElement.insertBefore(n, anchor);
+  }
+  if (n) { n.textContent = text; n.style.display = ""; }
+}
+
 export function renderCashOpening() {
   renderCashMoves();
   const cur = document.getElementById("cashOpeningCurrent");
@@ -85,6 +101,15 @@ export function renderCashOpening() {
   const usdEl = document.getElementById("cashOpeningUsd");
   if (usdEl) usdEl.style.display = state.currency === "USD" ? "none" : "";
   const s = getOpeningFor(state.cashSessions, dayKey());
+  const blind = isBlindCash(state.currentStaff);
+  // Kör kasa: tutar hiç gösterilmez; girildiyse alanlar kapanır (tek sefer)
+  if (cur.parentElement) cur.parentElement.style.display = blind ? "none" : "";
+  ["cashOpeningUsd", "cashOpeningLocal", "saveCashOpeningBtn"].forEach((id) => {
+    const e = document.getElementById(id);
+    if (e) e.style.display = blind && s ? "none" : id === "cashOpeningUsd" && state.currency === "USD" ? "none" : "";
+  });
+  setBlindNote("blindOpeningNote", "cashOpeningLocal", blind && s ? "✔ " + state.t("cashOpeningSaved") : "");
+  if (blind) return;
   if (!s) {
     cur.textContent = state.t("cashOpeningNone");
     return;

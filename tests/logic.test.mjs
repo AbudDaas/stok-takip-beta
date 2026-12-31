@@ -65,6 +65,7 @@ import { addTask, completeTask, cancelTask, isOverdue, openTasks, doneTasks, shi
 import { trimLog } from "../js/64-shift-plan.js";
 import { PRESETS, resolveRole, applyRoleToStaff, addCustomRole, removeCustomRole, detachRole, roleLabelOf, startTabFor } from "../js/67-role-presets.js";
 import { addAnnouncement, removeAnnouncement, activeAnnouncements } from "../js/65-shift-tasks.js";
+import { isBlindCash } from "../js/47-staff-permissions.js";
 import { shiftsEnabled, normalizeSettings, setSettings, needsApproval, addHelp, resolveHelp, openHelp } from "../js/64-shift-plan.js";
 import { stockBucket, bumpStock } from "../js/63-shifts.js";
 import { approverCandidates, actorNeedsApproval } from "../js/69-approvals.js";
@@ -2642,6 +2643,23 @@ test("vardiya sistemi: tek kişide otomatik kapalı, personel eklenince açık, 
   assert.equal(shiftsEnabled(setSettings({}, { enabled: false }), 3), false);
   assert.equal(shiftsEnabled(setSettings({}, { enabled: true }), 0), true);
   assert.equal(normalizeSettings({}).enabled, null);
+});
+
+test("kör kasa: yönetici dışındaki çalışan kördür, sahip ve yönetici değil", () => {
+  assert.equal(isBlindCash(null), false);
+  assert.equal(isBlindCash({ role: "manager" }), false);
+  assert.equal(isBlindCash({ role: "cashier" }), true);
+});
+
+test("kör kasa: kasiyerde beklenen tutar ve vardiya ekranları gizlenir, sayım tek sefer", () => {
+  const rd = (f) => nodeFs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8");
+  const z = rd("08-sales-returns.js");
+  assert.ok(z.includes("myZReportToday()") && z.includes("if (blind && myZReportToday()) return;"), "sayım tek sefer");
+  assert.ok(z.includes('paymentBreakdownCard'), "nakit toplamı gizlenir");
+  assert.ok(z.includes("blind ? `Sayılan:"), "denetim kaydında beklenen yok");
+  assert.ok(rd("34-cash-opening.js").includes("isBlindCash(state.currentStaff) && getOpeningFor"), "açılış tek sefer");
+  assert.ok(rd("63-shifts.js").includes("shiftsOn() && !isBlindCash"), "vardiya arayüzü kasiyerde kapalı");
+  assert.ok(rd("66-shift-extras.js").includes("shiftUiOn"), "görev/rapor/uyarı/panel kasiyerde kapalı");
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
