@@ -2669,5 +2669,12 @@ test("vardiya arayüzü kapalı: kimseye vardiya kartı yok, onay ayarı kartı 
   assert.ok(rd("index.html").includes('id="approvalCard"'));
 });
 
+test("vardiya planı: yalnız sahip/yönetici görür (kasiyer görmez), kart kapalı bayrağına bağlı değil", () => {
+  const src = nodeFs.readFileSync(new URL("../js/63-shifts.js", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("export function renderShiftPlan"));
+  assert.ok(fn.slice(0, 400).includes("!canManage() || isBlindCash(state.currentStaff)"));
+  assert.ok(!fn.slice(0, 400).includes("shiftUiOn"));
+});
+
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
 process.exit(failed > 0 ? 1 : 0);

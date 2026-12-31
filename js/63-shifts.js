@@ -11,7 +11,7 @@ import { openTasks } from './65-shift-tasks.js';
 import {
   normalizePlan, addTemplate, removeTemplate, assign, unassign, plannedShiftNow, lateMinutes,
   buildHandoverAuto, createHandover, latestPendingHandover, ackHandover, resolveHandoverIssue, openIssues,
-  normalizeSettings, setSettings, shiftsEnabled, addHelp, resolveHelp, openHelp
+  normalizeSettings, shiftsEnabled, addHelp, resolveHelp, openHelp
 } from './64-shift-plan.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -471,20 +471,13 @@ function bindShiftEvents(el, me, t) {
 export function renderShiftPlan() {
   const el = document.getElementById("shiftPlanCard");
   if (!el) return;
-  if (!shiftUiOn() || !canManage()) {
+  if (!canManage() || isBlindCash(state.currentStaff)) {
     el.style.display = "none";
     return;
   }
   el.style.display = "";
   const t = T();
   const plan = normalizePlan(state.shiftPlan);
-  if (!shiftsOn()) {
-    // Personel var ama sistem elle kapatılmış: yalnız aç düğmesi
-    if (!(state.staffMembers || []).length) return hideCard(el);
-    el.innerHTML = `<label class="card-subtitle"><input type="checkbox" id="setEnabled" /> ${t.setEnabled}</label>`;
-    document.getElementById("setEnabled").addEventListener("change", () => { state.shiftPlan = setSettings(plan, { enabled: true }); save(); renderShiftPlan(); renderShifts(); });
-    return;
-  }
   const staff = [{ id: OWNER_ID, name: t.owner }, ...(state.staffMembers || []).map((s) => ({ id: s.id, name: s.name }))];
   const tplName = (id) => (plan.templates.find((x) => x.id === id) || {}).name || "?";
 
@@ -508,15 +501,6 @@ export function renderShiftPlan() {
       html += `<p class="card-subtitle" style="margin:2px 0;">${escapeHtml(a.staffName || a.staffId)} → ${escapeHtml(tplName(a.templateId))} (${a.date || t.weekly}) <button type="button" class="btn asg-del" data-id="${escapeHtml(a.id)}">${t.remove}</button></p>`;
     });
   }
-  const cfg = normalizeSettings(plan);
-  html += `<p class="card-subtitle" style="margin-top:14px;"><b>${t.setTitle}</b></p>
-    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setEnabled" checked /> ${t.setEnabled}</label>
-    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setOpenShift" ${cfg.requireOpenShift ? "checked" : ""} /> ${t.setOpenShift}</label>
-    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setNote" ${cfg.requireHandoverNote ? "checked" : ""} /> ${t.setNote}</label>
-    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setRefund" ${cfg.approvals.refund ? "checked" : ""} /> ${t.setRefund}</label>
-    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setCancel" ${cfg.approvals.cancel ? "checked" : ""} /> ${t.setCancel}</label>
-    <label class="card-subtitle" style="display:block;">${t.setDisc} <input type="number" id="setDisc" min="0" max="100" step="1" value="${cfg.approvals.discountPct}" style="width:80px;" /></label>
-    <button type="button" class="btn" id="setSaveBtn">💾</button>`;
   el.innerHTML = html;
 
   const commit = (nextPlan) => {
@@ -540,17 +524,6 @@ export function renderShiftPlan() {
     logAudit("Vardiya şablonu silindi", tplName(b.dataset.id));
     commit(removeTemplate(plan, b.dataset.id));
   }));
-  document.getElementById("setSaveBtn").addEventListener("click", () => {
-    const next = setSettings(plan, {
-      enabled: document.getElementById("setEnabled").checked,
-      requireOpenShift: document.getElementById("setOpenShift").checked,
-      requireHandoverNote: document.getElementById("setNote").checked,
-      approvals: { refund: document.getElementById("setRefund").checked, cancel: document.getElementById("setCancel").checked, discountPct: Number(document.getElementById("setDisc").value) || 0 }
-    });
-    logAudit("Vardiya ayarları değişti", JSON.stringify(next.settings));
-    showToast(t.setSaved, "success");
-    commit(next);
-  });
   const addAsg = document.getElementById("asgAddBtn");
   if (addAsg) {
     addAsg.addEventListener("click", () => {
