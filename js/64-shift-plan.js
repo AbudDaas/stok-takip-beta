@@ -21,10 +21,17 @@ export function normalizeSettings(plan) {
   const a = s.approvals || {};
   const pct = Number(a.discountPct);
   return {
+    enabled: s.enabled === true ? true : s.enabled === false ? false : null,
     requireOpenShift: !!s.requireOpenShift,
     requireHandoverNote: !!s.requireHandoverNote,
     approvals: { refund: !!a.refund, cancel: !!a.cancel, discountPct: Number.isFinite(pct) && pct > 0 ? Math.min(pct, 100) : 0 }
   };
+}
+
+// Vardiya sistemi: tek kişilik işletmede (personel yok) otomatik kapalı; personel eklenince açılır. Elle de seçilebilir.
+export function shiftsEnabled(plan, staffCount) {
+  const e = normalizeSettings(plan).enabled;
+  return e === null ? Number(staffCount) > 0 : e;
 }
 
 export function setSettings(plan, patch) {

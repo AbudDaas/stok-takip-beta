@@ -4,7 +4,7 @@ import { save } from './01-firebase-core.js';
 import { escapeHtml, formatMoney, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { currentStaffInfo, OWNER_ID } from './33-staff-sales-report.js';
-import { canManage } from './63-shifts.js';
+import { canManage, shiftsOn } from './63-shifts.js';
 import { addTask, completeTask, cancelTask, openTasks, doneTasks, isOverdue, shiftAlerts, summarizeShifts, addAnnouncement, removeAnnouncement, activeAnnouncements } from './65-shift-tasks.js';
 import { normalizePlan, plannedShiftNow, latestPendingHandover } from './64-shift-plan.js';
 import { roleText } from './68-role-ui.js';
@@ -51,6 +51,7 @@ export function renderShiftAlerts() {
   renderMyPanel();
   const el = document.getElementById("shiftAlerts");
   if (!el) return;
+  if (!shiftsOn()) { el.style.display = "none"; return; }
   if (!state.currentUser) { el.style.display = "none"; return; }
   const t = T();
   const me = currentStaffInfo();
@@ -70,6 +71,8 @@ export function renderShiftAlerts() {
 export function renderShiftTasks() {
   const el = document.getElementById("shiftTaskCard");
   if (!el) return;
+  if (!shiftsOn()) { el.innerHTML = ""; el.style.display = "none"; return; }
+  el.style.display = "";
   const t = T();
   const me = currentStaffInfo();
   const manage = canManage();
@@ -211,6 +214,8 @@ let reportDays = 7;
 export function renderShiftReport() {
   const el = document.getElementById("shiftReportCard");
   if (!el) return;
+  if (!shiftsOn()) { el.innerHTML = ""; el.style.display = "none"; return; }
+  el.style.display = "";
   const t = T();
   const me = currentStaffInfo();
   const manage = canManage();
