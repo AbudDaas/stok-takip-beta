@@ -43,7 +43,7 @@ service cloud.firestore {
       return changedKeys().hasOnly(
         ['products','sales','returns','customers','payments','cashSessions','zReports','giftCards','auditLog','_rev',
          'shiftLog','breadLog','dailyResetConfig','breadWhatsAppNumber','priceChangeLog','wasteLog','incomingOrders','trendCategory','trendFilters','trendCandidates','trendLastScan']
-        .concat(staffPerm('suppliers') ? ['suppliers','supplierTransactions','orderTemplates'] : [])
+        .concat(staffPerm('suppliers') ? ['suppliers','supplierTransactions','orderTemplates','purchaseOrders'] : [])
         .concat(staffPerm('expenses') ? ['expenses'] : [])
         .concat(staffPerm('shifts') ? ['shiftPlan'] : [])
         .concat(staffPerm('incoming') ? ['blockedPhones','blockedIPs'] : [])
