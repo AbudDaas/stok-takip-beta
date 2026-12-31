@@ -65,7 +65,7 @@ import { addTask, completeTask, cancelTask, isOverdue, openTasks, doneTasks, shi
 import { trimLog } from "../js/64-shift-plan.js";
 import { PRESETS, resolveRole, applyRoleToStaff, addCustomRole, removeCustomRole, detachRole, roleLabelOf, startTabFor } from "../js/67-role-presets.js";
 import { addAnnouncement, removeAnnouncement, activeAnnouncements } from "../js/65-shift-tasks.js";
-import { normalizeSettings, setSettings, needsApproval, addHelp, resolveHelp, openHelp } from "../js/64-shift-plan.js";
+import { shiftsEnabled, normalizeSettings, setSettings, needsApproval, addHelp, resolveHelp, openHelp } from "../js/64-shift-plan.js";
 import { stockBucket, bumpStock } from "../js/63-shifts.js";
 import { approverCandidates, actorNeedsApproval } from "../js/69-approvals.js";
 import { createPO, receivePO, cancelPO, openPOs, applyReceipt, receiptTotal, poTotal } from "../js/70-purchase-orders.js";
@@ -2634,6 +2634,14 @@ test("satın alma: alan her yerde bağlı (kurallar, yedek, SW)", () => {
   assert.ok(rd("js/31-history-conversion.js").includes('"purchaseOrders"'));
   assert.ok(rd("js/43-data-guard.js").includes('"purchaseOrders"'));
   assert.ok(rd("service-worker.js").includes("70-purchase-orders.js"));
+});
+
+test("vardiya sistemi: tek kişide otomatik kapalı, personel eklenince açık, elle değiştirilebilir", () => {
+  assert.equal(shiftsEnabled({}, 0), false);
+  assert.equal(shiftsEnabled(undefined, 2), true);
+  assert.equal(shiftsEnabled(setSettings({}, { enabled: false }), 3), false);
+  assert.equal(shiftsEnabled(setSettings({}, { enabled: true }), 0), true);
+  assert.equal(normalizeSettings({}).enabled, null);
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);

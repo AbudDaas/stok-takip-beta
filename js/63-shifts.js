@@ -11,7 +11,7 @@ import { openTasks } from './65-shift-tasks.js';
 import {
   normalizePlan, addTemplate, removeTemplate, assign, unassign, plannedShiftNow, lateMinutes,
   buildHandoverAuto, createHandover, latestPendingHandover, ackHandover, resolveHandoverIssue, openIssues,
-  normalizeSettings, setSettings, addHelp, resolveHelp, openHelp
+  normalizeSettings, setSettings, shiftsEnabled, addHelp, resolveHelp, openHelp
 } from './64-shift-plan.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -202,7 +202,7 @@ const TXT = {
     review: "İnceleme bekliyor", reviewed: "Sonuçlandı", resolve: "Sonuçlandır", reviewNote: "Kasa farkı için açıklama / sonuç", reviewsTitle: "İnceleme bekleyen kasa farkları", issuesTitle: "Sorun bildirilen devir teslimler",
     resolved: "Kaydedildi", planTitle: "🗓️ Vardiya planı", tplName: "Vardiya adı (örn. Sabah)", tplStart: "Başlangıç", tplEnd: "Bitiş", addTpl: "Vardiya ekle", days: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
     tplErrName: "Vardiya adı yaz", tplErrTime: "Saatleri doğru gir (başlangıç ve bitiş farklı olmalı)", tplErrDays: "En az bir gün seç", assignTitle: "Çalışan ata", pickStaff: "Çalışan", pickTpl: "Vardiya", oneOff: "Tek seferlik tarih (boşsa her hafta)",
-    assignBtn: "Ata", conflict: "Uyarı: çakışan vardiya", dup: "Bu atama zaten var", planEmpty: "Henüz vardiya şablonu yok", remove: "Sil", owner: "İşletme sahibi", weekly: "her hafta", helpBtn: "🆘 Yardım iste", helpPrompt: "Ne yardımı lazım?", helpSent: "Yardım talebi gönderildi", helpTitle: "Yardım talepleri", offlineClose: "Çevrimdışıyken vardiya kapatılamaz; internete bağlanınca dene", needNote: "Devir teslim notu zorunlu", openTasks: "açık görev", stockSum: "Stok işlemleri", setTitle: "⚙️ Vardiya ayarları", setOpenShift: "Satış için açık vardiya şart", setNote: "Kapanışta devir teslim notu zorunlu", setRefund: "İadede yönetici PIN onayı", setCancel: "Satış iptalinde yönetici PIN onayı", setDisc: "Şu orandan (%) büyük indirimde onay (0 = kapalı)", setSaved: "Ayarlar kaydedildi", stWaste: "zayiat", stAdjust: "düzeltme", stIn: "giriş", stOut: "çıkış"
+    assignBtn: "Ata", conflict: "Uyarı: çakışan vardiya", dup: "Bu atama zaten var", planEmpty: "Henüz vardiya şablonu yok", remove: "Sil", owner: "İşletme sahibi", weekly: "her hafta", setEnabled: "Vardiya sistemini kullan", helpBtn: "🆘 Yardım iste", helpPrompt: "Ne yardımı lazım?", helpSent: "Yardım talebi gönderildi", helpTitle: "Yardım talepleri", offlineClose: "Çevrimdışıyken vardiya kapatılamaz; internete bağlanınca dene", needNote: "Devir teslim notu zorunlu", openTasks: "açık görev", stockSum: "Stok işlemleri", setTitle: "⚙️ Vardiya ayarları", setOpenShift: "Satış için açık vardiya şart", setNote: "Kapanışta devir teslim notu zorunlu", setRefund: "İadede yönetici PIN onayı", setCancel: "Satış iptalinde yönetici PIN onayı", setDisc: "Şu orandan (%) büyük indirimde onay (0 = kapalı)", setSaved: "Ayarlar kaydedildi", stWaste: "zayiat", stAdjust: "düzeltme", stIn: "giriş", stOut: "çıkış"
   },
   en: {
     title: "👤 Cashier shift", none: "No open shift", open: "Open shift", close: "Close shift", opening: "Opening cash", counted: "Counted cash",
@@ -213,7 +213,7 @@ const TXT = {
     review: "Awaiting review", reviewed: "Resolved", resolve: "Resolve", reviewNote: "Explanation / outcome for the cash difference", reviewsTitle: "Cash differences awaiting review", issuesTitle: "Handover problems reported",
     resolved: "Saved", planTitle: "🗓️ Shift plan", tplName: "Shift name (e.g. Morning)", tplStart: "Start", tplEnd: "End", addTpl: "Add shift", days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     tplErrName: "Enter a shift name", tplErrTime: "Enter valid times (start and end must differ)", tplErrDays: "Pick at least one day", assignTitle: "Assign staff", pickStaff: "Staff", pickTpl: "Shift", oneOff: "One-off date (empty = every week)",
-    assignBtn: "Assign", conflict: "Warning: overlapping shift", dup: "This assignment already exists", planEmpty: "No shift templates yet", remove: "Delete", owner: "Business owner", weekly: "weekly", helpBtn: "🆘 Ask for help", helpPrompt: "What help do you need?", helpSent: "Help request sent", helpTitle: "Help requests", offlineClose: "Cannot close a shift while offline; try again when connected", needNote: "Handover note is required", openTasks: "open tasks", stockSum: "Stock actions", setTitle: "⚙️ Shift settings", setOpenShift: "Require an open shift to sell", setNote: "Require handover note on close", setRefund: "Manager PIN approval for refunds", setCancel: "Manager PIN approval for sale cancellation", setDisc: "Approval for discounts above (%) (0 = off)", setSaved: "Settings saved", stWaste: "waste", stAdjust: "adjustments", stIn: "in", stOut: "out"
+    assignBtn: "Assign", conflict: "Warning: overlapping shift", dup: "This assignment already exists", planEmpty: "No shift templates yet", remove: "Delete", owner: "Business owner", weekly: "weekly", setEnabled: "Use the shift system", helpBtn: "🆘 Ask for help", helpPrompt: "What help do you need?", helpSent: "Help request sent", helpTitle: "Help requests", offlineClose: "Cannot close a shift while offline; try again when connected", needNote: "Handover note is required", openTasks: "open tasks", stockSum: "Stock actions", setTitle: "⚙️ Shift settings", setOpenShift: "Require an open shift to sell", setNote: "Require handover note on close", setRefund: "Manager PIN approval for refunds", setCancel: "Manager PIN approval for sale cancellation", setDisc: "Approval for discounts above (%) (0 = off)", setSaved: "Settings saved", stWaste: "waste", stAdjust: "adjustments", stIn: "in", stOut: "out"
   },
   ar: {
     title: "👤 وردية الكاشير", none: "لا توجد وردية مفتوحة", open: "فتح الوردية", close: "إغلاق الوردية", opening: "النقد الافتتاحي", counted: "النقد المعدود",
@@ -224,7 +224,7 @@ const TXT = {
     review: "بانتظار المراجعة", reviewed: "تمت المعالجة", resolve: "إنهاء", reviewNote: "شرح / نتيجة فرق الصندوق", reviewsTitle: "فروقات صندوق بانتظار المراجعة", issuesTitle: "مشاكل تسليم تم الإبلاغ عنها",
     resolved: "تم الحفظ", planTitle: "🗓️ خطة الورديات", tplName: "اسم الوردية (مثال: صباحية)", tplStart: "البداية", tplEnd: "النهاية", addTpl: "إضافة وردية", days: ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"],
     tplErrName: "اكتب اسم الوردية", tplErrTime: "أدخل أوقاتاً صحيحة (البداية والنهاية مختلفتان)", tplErrDays: "اختر يوماً واحداً على الأقل", assignTitle: "تعيين موظف", pickStaff: "الموظف", pickTpl: "الوردية", oneOff: "تاريخ لمرة واحدة (فارغ = كل أسبوع)",
-    assignBtn: "تعيين", conflict: "تحذير: وردية متداخلة", dup: "هذا التعيين موجود", planEmpty: "لا توجد ورديات بعد", remove: "حذف", owner: "صاحب العمل", weekly: "أسبوعياً", helpBtn: "🆘 اطلب مساعدة", helpPrompt: "ما المساعدة المطلوبة؟", helpSent: "تم إرسال طلب المساعدة", helpTitle: "طلبات المساعدة", offlineClose: "لا يمكن إغلاق الوردية بدون اتصال؛ حاول عند الاتصال", needNote: "ملاحظة التسليم مطلوبة", openTasks: "مهام مفتوحة", stockSum: "عمليات المخزون", setTitle: "⚙️ إعدادات الورديات", setOpenShift: "اشتراط وردية مفتوحة للبيع", setNote: "اشتراط ملاحظة تسليم عند الإغلاق", setRefund: "موافقة PIN المدير للإرجاع", setCancel: "موافقة PIN المدير لإلغاء البيع", setDisc: "موافقة للخصم الأكبر من (%) (0 = معطل)", setSaved: "تم حفظ الإعدادات", stWaste: "هدر", stAdjust: "تعديلات", stIn: "دخول", stOut: "خروج"
+    assignBtn: "تعيين", conflict: "تحذير: وردية متداخلة", dup: "هذا التعيين موجود", planEmpty: "لا توجد ورديات بعد", remove: "حذف", owner: "صاحب العمل", weekly: "أسبوعياً", setEnabled: "استخدام نظام الورديات", helpBtn: "🆘 اطلب مساعدة", helpPrompt: "ما المساعدة المطلوبة؟", helpSent: "تم إرسال طلب المساعدة", helpTitle: "طلبات المساعدة", offlineClose: "لا يمكن إغلاق الوردية بدون اتصال؛ حاول عند الاتصال", needNote: "ملاحظة التسليم مطلوبة", openTasks: "مهام مفتوحة", stockSum: "عمليات المخزون", setTitle: "⚙️ إعدادات الورديات", setOpenShift: "اشتراط وردية مفتوحة للبيع", setNote: "اشتراط ملاحظة تسليم عند الإغلاق", setRefund: "موافقة PIN المدير للإرجاع", setCancel: "موافقة PIN المدير لإلغاء البيع", setDisc: "موافقة للخصم الأكبر من (%) (0 = معطل)", setSaved: "تم حفظ الإعدادات", stWaste: "هدر", stAdjust: "تعديلات", stIn: "دخول", stOut: "خروج"
   }
 };
 const T = () => TXT[document.documentElement.lang || "tr"] || TXT.tr;
@@ -252,9 +252,20 @@ function handoverAutoText(auto, t) {
   return `${auto.pendingOrders || 0} ${t.pendingOrders} · ${auto.outOfStock || 0} ${t.outOfStock} · ${auto.lowStock || 0} ${t.lowStock}`;
 }
 
+export function shiftsOn() {
+  return shiftsEnabled(state.shiftPlan, (state.staffMembers || []).length);
+}
+
+function hideCard(el) {
+  el.innerHTML = "";
+  el.style.display = "none";
+}
+
 export function renderShifts() {
   const el = document.getElementById("shiftCard");
   if (!el) return;
+  if (!shiftsOn()) return hideCard(el);
+  el.style.display = "";
   const t = T();
   const me = currentStaffInfo();
   const mine = openShiftFor(state.cashSessions, me.staffId);
@@ -459,6 +470,13 @@ export function renderShiftPlan() {
   el.style.display = "";
   const t = T();
   const plan = normalizePlan(state.shiftPlan);
+  if (!shiftsOn()) {
+    // Personel var ama sistem elle kapatılmış: yalnız aç düğmesi
+    if (!(state.staffMembers || []).length) return hideCard(el);
+    el.innerHTML = `<label class="card-subtitle"><input type="checkbox" id="setEnabled" /> ${t.setEnabled}</label>`;
+    document.getElementById("setEnabled").addEventListener("change", () => { state.shiftPlan = setSettings(plan, { enabled: true }); save(); renderShiftPlan(); renderShifts(); });
+    return;
+  }
   const staff = [{ id: OWNER_ID, name: t.owner }, ...(state.staffMembers || []).map((s) => ({ id: s.id, name: s.name }))];
   const tplName = (id) => (plan.templates.find((x) => x.id === id) || {}).name || "?";
 
@@ -484,6 +502,7 @@ export function renderShiftPlan() {
   }
   const cfg = normalizeSettings(plan);
   html += `<p class="card-subtitle" style="margin-top:14px;"><b>${t.setTitle}</b></p>
+    <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setEnabled" checked /> ${t.setEnabled}</label>
     <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setOpenShift" ${cfg.requireOpenShift ? "checked" : ""} /> ${t.setOpenShift}</label>
     <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setNote" ${cfg.requireHandoverNote ? "checked" : ""} /> ${t.setNote}</label>
     <label class="card-subtitle" style="display:block;"><input type="checkbox" id="setRefund" ${cfg.approvals.refund ? "checked" : ""} /> ${t.setRefund}</label>
@@ -515,6 +534,7 @@ export function renderShiftPlan() {
   }));
   document.getElementById("setSaveBtn").addEventListener("click", () => {
     const next = setSettings(plan, {
+      enabled: document.getElementById("setEnabled").checked,
       requireOpenShift: document.getElementById("setOpenShift").checked,
       requireHandoverNote: document.getElementById("setNote").checked,
       approvals: { refund: document.getElementById("setRefund").checked, cancel: document.getElementById("setCancel").checked, discountPct: Number(document.getElementById("setDisc").value) || 0 }

@@ -5,7 +5,7 @@ import { escapeHtml } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { verifyPin } from './42-pin-security.js';
 import { normalizeSettings, needsApproval } from './64-shift-plan.js';
-import { currentShiftId } from './63-shifts.js';
+import { currentShiftId, shiftsOn } from './63-shifts.js';
 
 const TXT = {
   tr: { title: "Yönetici onayı gerekli", hint: "Yönetici veya sahip PIN'i gir", ok: "Onayla", cancel: "Vazgeç", wrong: "PIN hatalı", locked: "Çok fazla hatalı deneme", noPin: "Onay verecek PIN tanımlı değil", needShift: "Önce vardiyanı aç", why: { refund: "İade", cancel: "Satış iptali", discount: "İndirim" } },
@@ -61,6 +61,7 @@ function askPin(t, label) {
 export async function requireApproval(kind, ctx = {}) {
   const actor = state.currentStaff;
   const settings = normalizeSettings(state.shiftPlan);
+  if (!shiftsOn()) return true;
   if (!actorNeedsApproval(settings, kind, actor, ctx)) return true;
   const t = T();
   const source = { ownerPin: state.ownerPin, staffMembers: state.staffMembers };
@@ -87,7 +88,7 @@ export async function requireApproval(kind, ctx = {}) {
 export async function checkoutGate({ discount, subtotal }) {
   const actor = state.currentStaff;
   const settings = normalizeSettings(state.shiftPlan);
-  if (actor && settings.requireOpenShift && !currentShiftId()) {
+  if (actor && shiftsOn() && settings.requireOpenShift && !currentShiftId()) {
     window.alert(T().needShift);
     return false;
   }
