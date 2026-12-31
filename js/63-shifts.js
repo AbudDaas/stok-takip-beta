@@ -6,7 +6,7 @@ import { save } from './01-firebase-core.js';
 import { escapeHtml, formatMoney, genId, showToast } from './02-utils.js';
 import { logAudit } from './03-staff-roles.js';
 import { currentStaffInfo, OWNER_ID } from './33-staff-sales-report.js';
-import { hasPermission } from './47-staff-permissions.js';
+import { hasPermission, isBlindCash } from './47-staff-permissions.js';
 import { openTasks } from './65-shift-tasks.js';
 import {
   normalizePlan, addTemplate, removeTemplate, assign, unassign, plannedShiftNow, lateMinutes,
@@ -256,6 +256,11 @@ export function shiftsOn() {
   return shiftsEnabled(state.shiftPlan, (state.staffMembers || []).length);
 }
 
+// Ekranda vardiya kartları görünsün mü? (kasiyerde hiç görünmez)
+export function shiftUiOn() {
+  return shiftsOn() && !isBlindCash(state.currentStaff);
+}
+
 function hideCard(el) {
   el.innerHTML = "";
   el.style.display = "none";
@@ -264,7 +269,7 @@ function hideCard(el) {
 export function renderShifts() {
   const el = document.getElementById("shiftCard");
   if (!el) return;
-  if (!shiftsOn()) return hideCard(el);
+  if (!shiftUiOn()) return hideCard(el);
   el.style.display = "";
   const t = T();
   const me = currentStaffInfo();
@@ -463,7 +468,7 @@ function bindShiftEvents(el, me, t) {
 export function renderShiftPlan() {
   const el = document.getElementById("shiftPlanCard");
   if (!el) return;
-  if (!canManage()) {
+  if (!canManage() || isBlindCash(state.currentStaff)) {
     el.style.display = "none";
     return;
   }

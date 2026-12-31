@@ -54,6 +54,11 @@ export function hasPermission(staff, key) {
 }
 
 /** Saf: bu çalışan için gizlenecekler. Sahip (staff yok) hiçbir şey gizlemez. */
+// Kör kasa: yönetici olmayan çalışan beklenen nakdi/vardiya ekranlarını görmez; yalnız açılış ve gün sonu sayımını tek sefer girer.
+export function isBlindCash(staff) {
+  return !!staff && staff.role !== "manager";
+}
+
 export function blockedFor(staff) {
   if (!staff) return { tabs: [], hideTotals: false, hideStaffReport: false, noDiscount: false, noRefund: false, noCashbox: false, restricted: false };
   const eff = effectivePerms(staff);

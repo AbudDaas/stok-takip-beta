@@ -7,11 +7,11 @@ import { recordStockMovement } from './25-stock-movements.js';
 import { renderAll } from './20-navigation.js';
 import { cashByCurrency, formatCashTotals } from './29-mixed-payment.js';
 import { latestRate, sanitizeRate } from './27-currency.js';
-import { getOpeningFor, dayKey, openingValueLocal, renderCashOpening, cashMovesFor, netCashMoves } from './34-cash-opening.js';
+import { setBlindNote, getOpeningFor, dayKey, openingValueLocal, renderCashOpening, cashMovesFor, netCashMoves } from './34-cash-opening.js';
 import { renderWasteReport } from './35-waste.js';
 import { renderShifts, renderShiftPlan, currentShiftId } from './63-shifts.js';
 import { currentStaffInfo } from './33-staff-sales-report.js';
-import { blockedFor } from './47-staff-permissions.js';
+import { blockedFor, isBlindCash } from './47-staff-permissions.js';
 import { requireApproval } from './69-approvals.js';
 import { renderShiftTasks, renderShiftReport } from './66-shift-extras.js';
 import { renderStaffReport } from './33-staff-sales-report.js';
@@ -220,7 +220,16 @@ function getExpectedCashToday() {
   return Math.round((sales + moves + openingValueLocal(getOpeningFor(state.cashSessions, dayKey()))) * 100) / 100;
 }
 
+// Bu çalışan bugün sayım girdi mi? (kör kasada tek sefer)
+function myZReportToday() {
+  const me = currentStaffInfo();
+  const key = dayKey();
+  return (state.zReports || []).find((z) => z.staffId === me.staffId && dayKey(new Date(z.createdAt)) === key);
+}
+
 export function submitZReport() {
+  const blind = isBlindCash(state.currentStaff);
+  if (blind && myZReportToday()) return;
   const actualInput = document.getElementById("zReportActual");
   const usdInput = document.getElementById("zReportActualUsd");
   const usdCounted = state.currency !== "USD" && usdInput && usdInput.value !== "" ? Number(String(usdInput.value).replace(",", ".")) : 0;
@@ -244,13 +253,15 @@ export function submitZReport() {
     expected,
     actual,
     difference,
+    staffId: currentStaffInfo().staffId,
+    staffName: currentStaffInfo().staffName,
     ...(usdCounted > 0 ? { usdCounted, localCounted, rate } : {}),
     ...(cashMovesFor(state.cashSessions, dayKey()).length ? { cashMoves: netCashMoves(cashMovesFor(state.cashSessions, dayKey())) } : {}),
     ...(getOpeningFor(state.cashSessions, dayKey()) ? { opening: openingValueLocal(getOpeningFor(state.cashSessions, dayKey())) } : {}),
     createdAt: new Date().toISOString()
   });
 
-  logAudit("Gün sonu kasa sayımı yapıldı", `Beklenen: ${formatTL(expected)}, Sayılan: ${formatTL(actual)}, Fark: ${formatTL(difference)}`);
+  logAudit("Gün sonu kasa sayımı yapıldı", blind ? `Sayılan: ${formatTL(actual)}` : `Beklenen: ${formatTL(expected)}, Sayılan: ${formatTL(actual)}, Fark: ${formatTL(difference)}`);
   save();
   actualInput.value = "";
   if (usdInput) usdInput.value = "";
@@ -268,6 +279,18 @@ export function renderZReport() {
   const expectedEl = document.getElementById("zReportExpected");
   const historyEl = document.getElementById("zReportHistoryList");
   if (!expectedEl) return;
+  const blind = isBlindCash(state.currentStaff);
+  [expectedEl, document.getElementById("zReportCashByCurrency")].forEach((e) => { if (e && e.parentElement) e.parentElement.style.display = blind ? "none" : ""; });
+  const pb = document.getElementById("paymentBreakdownCard");
+  if (pb && blind) pb.style.display = "none";
+  const done = blind && myZReportToday();
+  ["zReportActualUsd", "zReportActual", "submitZReportBtn"].forEach((id) => {
+    const e = document.getElementById(id);
+    if (e) e.style.display = done ? "none" : id === "zReportActualUsd" && state.currency === "USD" ? "none" : "";
+  });
+  setBlindNote("blindCountNote", "zReportActual", done ? "✔ " + state.t("zReportSaved") : "");
+  const sub = document.querySelector('[data-i18n="zReportSubtitle"]');
+  if (sub) sub.style.display = blind ? "none" : "";
   renderShifts();
   renderShiftPlan();
   renderShiftTasks();
@@ -288,6 +311,10 @@ export function renderZReport() {
     renderCashOpening();
   }
 
+  if (blind) {
+    historyEl.innerHTML = "";
+    return;
+  }
   const sorted = [...(state.zReports || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10);
   if (!sorted.length) {
     historyEl.innerHTML = "";
@@ -301,7 +328,7 @@ export function renderZReport() {
       return `
         <div class="reminder-row">
           <div>
-            <p class="reminder-name">${dateStr}</p>
+            <p class="reminder-name">${dateStr}${z.staffName ? " · " + escapeHtml(z.staffName) : ""}</p>
             <p class="reminder-meta">${state.t("zReportExpectedShort")}: ${formatTL(z.expected)} · ${state.t("zReportActualShort")}: ${formatTL(z.actual)}${z.usdCounted ? ` (${formatMoney(z.usdCounted, "USD")} × ${z.rate})` : ""}</p>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
