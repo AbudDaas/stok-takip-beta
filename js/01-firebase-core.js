@@ -335,6 +335,7 @@ export function attachFirestoreListener() {
           state.shiftLog = data.shiftLog || [];
           state.staffRoles = data.staffRoles || [];
           state.orderTemplates = data.orderTemplates || [];
+          state.purchaseOrders = data.purchaseOrders || [];
           state.trendCategory = data.trendCategory || "auto";
           state.trendFilters = data.trendFilters || {};
           state.trendCandidates = data.trendCandidates || [];
@@ -535,7 +536,7 @@ export function load() {
   }
 
 export function cloudPayload() {
-  return { products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, shiftPlan: state.shiftPlan, shiftLog: state.shiftLog, staffRoles: state.staffRoles, _rev: state._rev };
+  return { products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, purchaseOrders: state.purchaseOrders, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, shiftPlan: state.shiftPlan, shiftLog: state.shiftLog, staffRoles: state.staffRoles, _rev: state._rev };
 }
 
 function pendingScope() {
@@ -601,7 +602,7 @@ export function save() {
       });
     } else {
       try {
-        localStorage.setItem(state.STORAGE_KEY, JSON.stringify({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, shiftPlan: state.shiftPlan, shiftLog: state.shiftLog, staffRoles: state.staffRoles, _rev: state._rev }));
+        localStorage.setItem(state.STORAGE_KEY, JSON.stringify({ products: state.products, sales: state.sales, customers: state.customers, payments: state.payments, dailyResetConfig: state.dailyResetConfig, breadWhatsAppNumber: state.breadWhatsAppNumber, priceChangeLog: state.priceChangeLog, auditLog: state.auditLog, staffMembers: state.staffMembers, suppliers: state.suppliers, supplierTransactions: state.supplierTransactions, returns: state.returns, expenses: state.expenses, giftCards: state.giftCards, incomingOrders: state.incomingOrders, blockedPhones: state.blockedPhones, blockedIPs: state.blockedIPs, zReports: state.zReports, cashSessions: state.cashSessions, wasteLog: state.wasteLog, orderTemplates: state.orderTemplates, purchaseOrders: state.purchaseOrders, trendCategory: state.trendCategory, trendFilters: state.trendFilters, trendCandidates: state.trendCandidates, trendLastScan: state.trendLastScan, shiftPlan: state.shiftPlan, shiftLog: state.shiftLog, staffRoles: state.staffRoles, _rev: state._rev }));
       } catch (e) {
         console.error("Yerel kaydetme hatası", e);
       }

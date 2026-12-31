@@ -16,6 +16,7 @@ import { renderGiftCards } from './23-giftcards.js';
 import { renderCart, stopScan, stopScanKasa } from './07-kasa-checkout.js';
 import { renderSales } from './08-sales-returns.js';
 import { renderSuppliers } from './09-suppliers.js';
+import { renderPurchaseOrders } from './70-purchase-orders.js';
 import { renderExpenses } from './21-expenses.js';
 import { renderIncomingOrders, renderPendingCustomers } from './24-incoming-orders.js';
 import { renderReminders } from './10-reminders.js';
@@ -121,6 +122,7 @@ export function renderAll() {
     renderGiftCards();
     renderReminders();
     renderSuppliers();
+    renderPurchaseOrders();
     populateNewProductSupplierSelect();
     renderExpenses();
     renderIncomingOrders();

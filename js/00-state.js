@@ -69,6 +69,7 @@ state.shiftLog = [];
 state.staffRoles = []; // özel roller (yalnız sahip yazar; çalışan kurallarında YOK)
 state.profitRankMode = "top";
 state.orderTemplates = [];
+state.purchaseOrders = [];
 state.trendCategory = "auto";
 state.trendFilters = {};
 state.trendCandidates = [];

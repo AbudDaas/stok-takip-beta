@@ -68,6 +68,7 @@ import { addAnnouncement, removeAnnouncement, activeAnnouncements } from "../js/
 import { normalizeSettings, setSettings, needsApproval, addHelp, resolveHelp, openHelp } from "../js/64-shift-plan.js";
 import { stockBucket, bumpStock } from "../js/63-shifts.js";
 import { approverCandidates, actorNeedsApproval } from "../js/69-approvals.js";
+import { createPO, receivePO, cancelPO, openPOs, applyReceipt, receiptTotal, poTotal } from "../js/70-purchase-orders.js";
 import { PERMISSION_KEYS, hasPermission } from "../js/47-staff-permissions.js";
 import { measurePerf, logPerfEntry, getPerfLog, summarizePerfLog, clearPerfLog } from "../js/22-perf-logger.js";
 
@@ -2578,6 +2579,61 @@ test("Faz C: kapılar bağlı (satış, iade, iptal, çevrimdışı kapanış, S
   assert.ok(read("08-sales-returns.js").includes('requireApproval("cancel")'));
   assert.ok(read("63-shifts.js").includes("navigator.onLine === false"));
   assert.ok(nodeFs.readFileSync(new URL("../service-worker.js", import.meta.url), "utf8").includes("69-approvals.js"));
+});
+
+test("satın alma: sipariş doğrulaması ve toplam", () => {
+  assert.equal(createPO([], { supplierId: "", items: [{ name: "Süt", qty: 1 }] }).error, "supplier");
+  assert.equal(createPO([], { supplierId: "s", items: [] }).error, "items");
+  assert.equal(createPO([], { supplierId: "s", items: [{ name: "Süt", qty: 0 }] }).error, "qty");
+  assert.equal(createPO([], { supplierId: "s", items: [{ name: "Süt", qty: 2, cost: "x" }] }).error, "qty");
+  const r = createPO([], { supplierId: "s", supplierName: "Ali", items: [{ name: "Süt", qty: "10", cost: "12,5" }, { name: "Un", qty: 2, cost: "" }] });
+  assert.equal(r.po.status, "open");
+  assert.equal(poTotal(r.po), 125);
+});
+
+test("mal kabul: kısmi teslim, kalan kırpılır, tamamlanınca kapanır", () => {
+  const { list } = createPO([], { supplierId: "s", id: "po1", items: [{ name: "Süt", qty: 10, cost: 10 }, { name: "Un", qty: 5, cost: 20 }] });
+  let r = receivePO(list, "po1", { lines: [{ idx: 0, qty: 4 }] });
+  assert.equal(r.list[0].status, "partial");
+  assert.equal(receiptTotal(r.receipt), 40);
+  r = receivePO(r.list, "po1", { lines: [{ idx: 0, qty: 99 }, { idx: 1, qty: 5 }] });
+  assert.equal(r.receipt[0].qty, 6, "kalanın üstü kırpılır");
+  assert.equal(r.list[0].status, "received");
+  assert.ok(r.list[0].closedAt);
+  assert.equal(receivePO(r.list, "po1", { lines: [{ idx: 0, qty: 1 }] }).error, "missing");
+  assert.equal(receivePO(list, "po1", { lines: [{ idx: 0, qty: "abc" }, { idx: 9, qty: 1 }] }).error, "nothing");
+});
+
+test("sipariş iptali: yalnız açık/kısmi; gelen mal korunur", () => {
+  const { list } = createPO([], { supplierId: "s", id: "po1", items: [{ name: "Süt", qty: 10 }] });
+  const part = receivePO(list, "po1", { lines: [{ idx: 0, qty: 3 }] }).list;
+  const c = cancelPO(part, "po1");
+  assert.equal(c.list[0].status, "cancelled");
+  assert.equal(c.list[0].items[0].received, 3);
+  assert.equal(openPOs(c.list).length, 0);
+  assert.equal(cancelPO(c.list, "po1").error, "missing");
+});
+
+test("mal kabul stoğa işler: depo/raf, maliyet güncellenir, bilinmeyen ürün sayılır", () => {
+  const products = [{ id: "p1", name: "Süt", qty: 2, warehouseQty: 5, costPrice: 8 }];
+  const receipt = [{ productId: "p1", name: "Süt", qty: 4, cost: 10 }, { productId: "zz", name: "Yok", qty: 1, cost: 1 }];
+  const a = applyReceipt(products, receipt, "depo");
+  assert.equal(products[0].warehouseQty, 9);
+  assert.equal(products[0].qty, 2);
+  assert.equal(products[0].costPrice, 10);
+  assert.equal(a.missing, 1);
+  assert.equal(a.changes[0].before, 5);
+  applyReceipt(products, [{ productId: "p1", name: "Süt", qty: 1, cost: 0 }], "raf");
+  assert.equal(products[0].qty, 3);
+  assert.equal(products[0].costPrice, 10, "maliyet 0 ise değişmez");
+});
+
+test("satın alma: alan her yerde bağlı (kurallar, yedek, SW)", () => {
+  const rd = (f) => nodeFs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+  assert.ok(rd("firestore.rules").includes("'purchaseOrders'"));
+  assert.ok(rd("js/31-history-conversion.js").includes('"purchaseOrders"'));
+  assert.ok(rd("js/43-data-guard.js").includes('"purchaseOrders"'));
+  assert.ok(rd("service-worker.js").includes("70-purchase-orders.js"));
 });
 
 console.log(`\n${passed} test geçti, ${failed} test başarısız.\n`);
